@@ -35,11 +35,17 @@ data class DashboardState(
     val lostPackets: Long = 0,
     /** 2 s'yi aşan kopma sayısı. */
     val dropouts: Int = 0,
+    /** Bağlanamıyorsa son hatanın kısa metni; paket gelince silinir. Telefonda tanı için. */
+    val lastError: String? = null,
 )
 
-/** Robot kaynağı dışarıdan verilir; ekran hangi kaynağın bağlı olduğunu bilmez. */
+/**
+ * Robot kaynağı dışarıdan verilir; ekran hangi kaynağın bağlı olduğunu bilmez.
+ * [linkFor]'un ikinci parametresi, kaynağın hatalarını ekrana iletmek içindir.
+ */
 class DashboardViewModel(
-    private val linkFor: (LinkChoice) -> RobotLink = { MockRobotLink(it.scenario) },
+    private val linkFor: (LinkChoice, onError: (Exception) -> Unit) -> RobotLink =
+        { choice, _ -> MockRobotLink(choice.scenario) },
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DashboardState())
@@ -64,11 +70,16 @@ class DashboardViewModel(
 
     fun start() {
         job?.cancel()
-        _state.update { it.copy(running = true, link = LinkState.Waiting, lostPackets = 0, dropouts = 0) }
+        _state.update {
+            it.copy(running = true, link = LinkState.Waiting, lostPackets = 0, dropouts = 0, lastError = null)
+        }
         val choice = _state.value.let { LinkChoice(it.source, it.scenario, it.address) }
         var lastSeq: Long? = null
         job = viewModelScope.launch {
-            linkFor(choice).telemetry().watchLink().collect { link ->
+            val onError: (Exception) -> Unit = { e ->
+                _state.update { it.copy(lastError = "${e.javaClass.simpleName}: ${e.message}") }
+            }
+            linkFor(choice, onError).telemetry().watchLink().collect { link ->
                 var gap = 0L
                 if (link is LinkState.Live) {
                     lastSeq?.let { gap = (link.last.seq - it - 1).coerceAtLeast(0) }
@@ -79,6 +90,7 @@ class DashboardViewModel(
                         link = link,
                         lostPackets = it.lostPackets + gap,
                         dropouts = it.dropouts + if (link is LinkState.Lost) 1 else 0,
+                        lastError = if (link is LinkState.Live) null else it.lastError,
                     )
                 }
             }
@@ -88,6 +100,6 @@ class DashboardViewModel(
     fun stop() {
         job?.cancel()
         job = null
-        _state.update { it.copy(running = false, link = LinkState.Waiting) }
+        _state.update { it.copy(running = false, link = LinkState.Waiting, lastError = null) }
     }
 }

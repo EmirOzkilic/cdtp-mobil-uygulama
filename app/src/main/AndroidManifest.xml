@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- İnternetsiz DENGE-ROBOT ağını bulup isteği o ağdan göndermek için. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Yeni Android sürümlerinde yerel ağdaki robota erişim izni; uygulama Bağlan'da ister. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <application
         android:label="ÇDTP Robot"
