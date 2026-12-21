@@ -38,14 +38,15 @@ class MockRobotLinkTest {
     fun `sarj yerlesmeden 3 s sonra baslar ve batarya artar`() = runTest {
         val packets = link(Scenario.CHARGE_PASS).telemetry().take(15).toList()
         assertEquals(5_000L, packets.first { it.state == RobotState.DOCKED }.ms)
-        assertEquals(8_000L, packets.first { it.charging }.ms)
-        assertTrue(packets.last().battery > packets.first { it.charging }.battery)
+        val firstCharging = packets.first { it.charging == true }
+        assertEquals(8_000L, firstCharging.ms)
+        assertTrue(packets.last().battery!! > firstCharging.battery!!)
     }
 
     @Test
     fun `gec sarj yerlesmeden 8 s sonra baslar`() = runTest {
         val packets = link(Scenario.CHARGE_LATE).telemetry().take(15).toList()
-        assertEquals(13_000L, packets.first { it.charging }.ms)
+        assertEquals(13_000L, packets.first { it.charging == true }.ms)
     }
 
     @Test

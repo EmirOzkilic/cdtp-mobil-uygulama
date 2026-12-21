@@ -1,6 +1,7 @@
 package com.cdtp.mobil.ui
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -20,6 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,12 +31,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.cdtp.mobil.robot.AndroidTransport
 import com.cdtp.mobil.robot.LinkState
+import com.cdtp.mobil.robot.MockRobotLink
+import com.cdtp.mobil.robot.ReplayRobotLink
 import com.cdtp.mobil.robot.Scenario
 import com.cdtp.mobil.robot.Telemetry
+import com.cdtp.mobil.robot.WifiRobotLink
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
@@ -51,8 +62,31 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Kaynakları Android'e bağlar: Wi-Fi için ağ erişimi, kayıt için uygulamaya gömülü CSV. */
 @Composable
-fun DashboardScreen(vm: DashboardViewModel = viewModel()) {
+private fun dashboardViewModel(): DashboardViewModel {
+    val context = LocalContext.current.applicationContext
+    return viewModel(
+        factory = viewModelFactory {
+            initializer {
+                val http = AndroidTransport.httpGet(context)
+                val recording by lazy { AndroidTransport.readRecording(context) }
+                DashboardViewModel { choice ->
+                    when (choice.source) {
+                        Source.MOCK -> MockRobotLink(choice.scenario)
+                        Source.RECORDING -> ReplayRobotLink(recording)
+                        Source.WIFI -> WifiRobotLink(choice.address, http, onError = { e ->
+                            Log.w("WifiRobotLink", "durum okunamadı: $e")
+                        })
+                    }
+                }
+            }
+        },
+    )
+}
+
+@Composable
+fun DashboardScreen(vm: DashboardViewModel = dashboardViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
 
     Column(
@@ -63,9 +97,9 @@ fun DashboardScreen(vm: DashboardViewModel = viewModel()) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("ÇDTP · Robot Paneli", style = MaterialTheme.typography.headlineSmall)
-        Text("Kaynak: sahte robot", style = MaterialTheme.typography.bodySmall)
+        Text("Kaynak: ${state.source.label}", style = MaterialTheme.typography.bodySmall)
 
-        LinkBadge(state.link, state.running)
+        LinkBadge(state.link, state.running, state.source.rate)
 
         val last = when (val l = state.link) {
             is LinkState.Live -> l.last
@@ -86,26 +120,61 @@ fun DashboardScreen(vm: DashboardViewModel = viewModel()) {
             Button(onClick = vm::start, Modifier.fillMaxWidth()) { Text("Bağlan") }
         }
 
-        Text("Senaryo", style = MaterialTheme.typography.titleMedium)
-        Scenario.entries.forEach { s ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .selectable(selected = s == state.scenario, onClick = { vm.selectScenario(s) }),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = s == state.scenario, onClick = null)
-                Text(s.label, Modifier.padding(start = 8.dp, top = 6.dp, bottom = 6.dp))
+        Text("Kaynak", style = MaterialTheme.typography.titleMedium)
+        Source.entries.forEach { s ->
+            Choice(s.label, selected = s == state.source) { vm.selectSource(s) }
+        }
+
+        when (state.source) {
+            Source.MOCK -> {
+                Text("Senaryo", style = MaterialTheme.typography.titleMedium)
+                Scenario.entries.forEach { s ->
+                    Choice(s.label, selected = s == state.scenario) { vm.selectScenario(s) }
+                }
+            }
+            Source.RECORDING -> Text(
+                "Robotun olcumler/balance-08.csv kaydı: kalıcı gainlerle 6 s denge denemesi. " +
+                    "Kayıt bitince başa döner.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Source.WIFI -> {
+                OutlinedTextField(
+                    value = state.address,
+                    onValueChange = vm::setAddress,
+                    label = { Text("Robot adresi") },
+                    singleLine = true,
+                    enabled = !state.running,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    "Telefonu DENGE-ROBOT Wi-Fi ağına bağla. Uygulama yalnız okur: " +
+                        "komut göndermez, motorları çalıştıramaz.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun LinkBadge(link: LinkState, running: Boolean) {
+private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Text(label, Modifier.padding(start = 8.dp, top = 6.dp, bottom = 6.dp))
+    }
+}
+
+@Composable
+private fun LinkBadge(link: LinkState, running: Boolean, rate: String) {
     val (text, color) = when {
         !running -> "Bağlı değil" to Color(0xFF9AA4B2)
-        link is LinkState.Live -> "● Bağlı · 1 Hz" to Color(0xFF2E9E5B)
+        link is LinkState.Live -> "● Bağlı · $rate" to Color(0xFF2E9E5B)
         link is LinkState.Lost -> "● Bağlantı koptu" to Color(0xFFD64545)
         else -> "Bağlanıyor…" to Color(0xFFE0A030)
     }
@@ -125,7 +194,11 @@ private fun TelemetryPanel(t: Telemetry?, stale: Boolean) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Metric(
                 "Şarj",
-                t?.let { "%${it.battery}" + if (it.charging) " ⚡" else "" } ?: "—",
+                when {
+                    t == null -> "—"
+                    t.battery == null -> "ölçülmüyor"
+                    else -> "%${t.battery}" + if (t.charging == true) " ⚡" else ""
+                },
                 Modifier.weight(1f),
             )
             Metric(
@@ -135,7 +208,15 @@ private fun TelemetryPanel(t: Telemetry?, stale: Boolean) {
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Metric("Durum", t?.state?.label ?: "—", Modifier.weight(1f))
+            Metric(
+                if (t?.mode != null) "Durum · ${t.mode}" else "Durum",
+                when {
+                    t == null -> "—"
+                    t.fault != null -> "Hata: ${t.fault}"
+                    else -> t.state.label
+                },
+                Modifier.weight(1f),
+            )
             Metric("Paket", t?.let { "#${it.seq} · ${it.ms / 1000} s" } ?: "—", Modifier.weight(1f))
         }
     }
