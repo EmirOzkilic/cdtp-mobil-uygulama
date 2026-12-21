@@ -1,9 +1,14 @@
 package com.cdtp.mobil.ui
 
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +32,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -71,12 +79,13 @@ private fun dashboardViewModel(): DashboardViewModel {
             initializer {
                 val http = AndroidTransport.httpGet(context)
                 val recording by lazy { AndroidTransport.readRecording(context) }
-                DashboardViewModel { choice ->
+                DashboardViewModel { choice, onError ->
                     when (choice.source) {
                         Source.MOCK -> MockRobotLink(choice.scenario)
                         Source.RECORDING -> ReplayRobotLink(recording)
                         Source.WIFI -> WifiRobotLink(choice.address, http, onError = { e ->
                             Log.w("WifiRobotLink", "durum okunamadı: $e")
+                            onError(e)
                         })
                     }
                 }
@@ -85,9 +94,40 @@ private fun dashboardViewModel(): DashboardViewModel {
     )
 }
 
+/**
+ * Yeni Android sürümleri, yerel ağdaki cihazlara (robot) erişimi çalışırken verilen
+ * bir izne bağlıyor. İzin yoksa istekler robota hiç ulaşmaz; emülatörde robot yerel
+ * ağda görünmediği için bu fark edilmemişti (telefonla görüldü, 21.12.2026).
+ */
+private const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+
+private fun needsLocalNetworkPermission(context: android.content.Context): Boolean =
+    Build.VERSION.SDK_INT >= 36 &&
+        ContextCompat.checkSelfPermission(context, LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
+
 @Composable
 fun DashboardScreen(vm: DashboardViewModel = dashboardViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var panelOpen by rememberSaveable { mutableStateOf(false) }
+    val askForPanel = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        panelOpen = true
+    }
+    if (panelOpen) {
+        RobotPanelScreen(state.address) { panelOpen = false }
+        return
+    }
+    // İzin verilse de verilmese de bağlanmayı dene; izin yoksa hata ekranda görünür.
+    val askLocalNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        vm.start()
+    }
+    val connect = {
+        val needsPermission = state.source == Source.WIFI && needsLocalNetworkPermission(context)
+        if (needsPermission) askLocalNetwork.launch(LOCAL_NETWORK) else vm.start()
+    }
+    val openPanel = {
+        if (needsLocalNetworkPermission(context)) askForPanel.launch(LOCAL_NETWORK) else panelOpen = true
+    }
 
     Column(
         Modifier
@@ -100,6 +140,10 @@ fun DashboardScreen(vm: DashboardViewModel = dashboardViewModel()) {
         Text("Kaynak: ${state.source.label}", style = MaterialTheme.typography.bodySmall)
 
         LinkBadge(state.link, state.running, state.source.rate)
+        val error = state.lastError
+        if (state.running && error != null && state.link !is LinkState.Live) {
+            Text("Son hata: $error", color = Color(0xFFD64545), style = MaterialTheme.typography.bodySmall)
+        }
 
         val last = when (val l = state.link) {
             is LinkState.Live -> l.last
@@ -117,7 +161,7 @@ fun DashboardScreen(vm: DashboardViewModel = dashboardViewModel()) {
         if (state.running) {
             OutlinedButton(onClick = vm::stop, Modifier.fillMaxWidth()) { Text("Bağlantıyı kes") }
         } else {
-            Button(onClick = vm::start, Modifier.fillMaxWidth()) { Text("Bağlan") }
+            Button(onClick = connect, Modifier.fillMaxWidth()) { Text("Bağlan") }
         }
 
         Text("Kaynak", style = MaterialTheme.typography.titleMedium)
@@ -148,10 +192,13 @@ fun DashboardScreen(vm: DashboardViewModel = dashboardViewModel()) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    "Telefonu DENGE-ROBOT Wi-Fi ağına bağla. Uygulama yalnız okur: " +
+                    "Telefonu DENGE-ROBOT Wi-Fi ağına bağla. Bu ekran yalnız okur: " +
                         "komut göndermez, motorları çalıştıramaz.",
                     style = MaterialTheme.typography.bodySmall,
                 )
+                OutlinedButton(onClick = openPanel, Modifier.fillMaxWidth()) {
+                    Text("Robot panelini aç (kumanda: ARM, Drive, kalibrasyon)")
+                }
             }
         }
     }

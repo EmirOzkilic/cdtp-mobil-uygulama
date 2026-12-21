@@ -4,7 +4,7 @@ DENGE robotunun telefon uygulaması (Android, Kotlin, Jetpack Compose). Şartnam
 
 Durum tarihi: **21 Aralık 2026.**
 
-**Kısaca:** Uygulama robotun Wi-Fi'ından canlı eğim, mod ve hata bilgisini okuyabiliyor. Bu kısım emülatörde sahte robotla denendi; **gerçek robotla ve gerçek telefonda henüz denenmedi**. Kamera, görev seçimi ve rapor kısmı **hiç yazılmadı**.
+**Kısaca:** Uygulama robotun Wi-Fi'ından canlı eğim, mod ve hata bilgisini okuyor; bu, **gerçek robotla emülatörden denendi** (21.12.2026). Robotun kendi kumanda paneli (ARM, Drive, kalibrasyon) uygulamanın içinden açılabiliyor. Gerçek telefonda bağlantı ve Drive **henüz doğrulanmadı**. Kamera, görev seçimi ve rapor kısmı **hiç yazılmadı**.
 
 ## Önce bunları oku
 
@@ -21,7 +21,7 @@ Durum tarihi: **21 Aralık 2026.**
 
 | Şartname (C4) | Durum |
 |---|---|
-| 1. Robottan eğim ve şarj bilgisi, en az 1 Hz, 2 s'den uzun kopma yok | **Eğim hazır** (2 Hz). Kopma ve kayıp paket sayılıyor. **Şarj yok:** robot ölçmüyor. |
+| 1. Robottan eğim ve şarj bilgisi, en az 1 Hz, 2 s'den uzun kopma yok | **Eğim hazır**, robotla doğrulandı (emülatörde ~1,7 paket/s). Kopma ve kayıp paket sayılıyor. **2 s koşulu telefonda ölçülmeli** (aşağıda). **Şarj yok:** robot ölçmüyor. |
 | 2. Hareket ve yönü kameradan algılayıp canlı göstermek | Yok |
 | 3. Seçilen görevin otomatik değerlendirilmesi | Yok |
 | 4. Video veya zaman damgalı kayıtla, sonradan değiştirilemeyen rapor | Yok |
@@ -34,9 +34,14 @@ Uygulamada üç veri kaynağı var; ekrandaki "Kaynak" bölümünden seçiliyor:
 | Gerçek kayıt · balance-08 | Robotun kalıcı gainlerle aldığı 6 s'lik gerçek denge kaydını 10 Hz oynatır | Robotsuz ama gerçek veriyle çalışırken |
 | Gerçek robot · Wi-Fi | Robotun `/api/state` adresini 0,5 s'de bir okur | Robotla |
 
+"Gerçek robot · Wi-Fi" seçiliyken **"Robot panelini aç"** düğmesi, robotun kendi web panelini (`http://192.168.4.1/`) uygulamanın içinde açar: ARM, motorları kapat, modlar, kalibrasyon, Hold/Glove adımları, Drive, konsol. Panelin kodu robotta (`RobotWebPage.h`); uygulama onu yalnız gösterir.
+
 ## ⛔ Dikkat
 
-- **Uygulama robota yalnız okuyarak bağlanır.** `GET /api/state` dışında istek göndermez: oturum açmaz, komut göndermez, kumandayı almaz. Bu yüzden motorları çalıştıramaz ve robotu yöneten bilgisayarın ya da eldivenin komutlarına karışmaz. Komut göndermek gerekirse önce ekiple ve Cem'le konuşun. Robotta Wi-Fi koparsa motorlar durmaz (`DENGE_ROBOTU/OKU_BENI.md`, Güvenlik).
+- **Ana ekran yalnız okur.** `GET /api/state` dışında istek göndermez: oturum açmaz, komut göndermez, kumandayı almaz. Motorları çalıştıramaz, robotu yöneten bilgisayara veya eldivene karışmaz.
+- **Robot paneli komut gönderir, motorlar çalışır.** Panel açıkken elin güç kesicide olsun; robotta Wi-Fi koparsa motorlar durmaz (`DENGE_ROBOTU/OKU_BENI.md`, Güvenlik). İlk sürüşler tekerler havadayken. Robot aynı anda tek kumandaya izin verir; başka cihaz kumandadaysa komut reddedilir.
+- **Paneldeki Tuning sekmesine dokunma.** Değişiklik robota anında uygulanır.
+- **Jüride panel kullanılmaz.** Şartname 5.1: kabul testinde komutlar yalnız eldivenden gelir, telefondan elle komut yasak.
 - **Robotun yazılımına dokunma.** Uygulama için robotta değişiklik gerekiyorsa `DENGE_ROBOTU/OKU_BENI.md`'deki "Nereye dokunabilirsin" tablosuna uy.
 - **Parolayı bu repoya yazma.** Robotun Wi-Fi parolası `DENGE_ROBOTU/OKU_BENI.md`'de duruyor.
 
@@ -52,13 +57,15 @@ export PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator
 ```
 
 ```sh
-./gradlew testDebugUnitTest          # birim testleri (28 test)
+./gradlew testDebugUnitTest          # birim testleri (31 test)
 ./gradlew assembleDebug              # APK: app/build/outputs/apk/debug/app-debug.apk
 emulator -avd Pixel_10 &             # emülatörü başlat
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Gerçek telefonda: Geliştirici seçenekleri → USB hata ayıklama açılır, telefon USB ile bağlanır, aynı `adb install` komutu çalıştırılır.
+Gerçek telefonda iki yol:
+- **USB:** Geliştirici seçenekleri → USB hata ayıklama açılır, telefon USB ile bağlanır, aynı `adb install` komutu çalıştırılır. Ekran ve loglar `adb` ile izlenebilir.
+- **Wi-Fi ile indirme:** Bilgisayar ve telefon aynı ağdayken bilgisayarda `python3 -m http.server 8000 --bind BILGISAYAR_IP --directory APK_KLASORU` çalıştırılır, telefonda `http://BILGISAYAR_IP:8000/app-debug.apk` açılır. Kurulumda "bilinmeyen uygulamalar" izni ve Play Koruma uyarısı çıkar. Bu yolda telefon izlenemez; hata ekranda "Son hata" olarak görünür.
 
 ## Robota bağlanma
 
@@ -72,9 +79,11 @@ Telefonun (veya emülatör kullanılıyorsa bilgisayarın) robotla **aynı ağda
 | Başka bir bilgisayarın hotspot'u veya modem | Aynı ağa bağlanır | Robotun IP'si: `DENGE_MENU.bat` → 1 |
 
 - **Cihaz sınırı:** Robotun kendi ağı en fazla **4 cihaz** kabul eder (ESP32 varsayılanı).
-- **İnternet yok uyarısı:** `DENGE-ROBOT` ağında internet yoktur. Telefon bu ağdan kendiliğinden ayrılmak isteyebilir; çıkan uyarıda "bağlı kal" seçilmeli. Uygulama isteği bilerek Wi-Fi üzerinden açıyor (`AndroidTransport.httpGet`), mobil veriyi kapatmak gerekmemeli. **Bu, gerçek telefonda denenmedi.**
-- **Emülatör:** İnternete Mac'in Wi-Fi'ı üzerinden çıkar. Mac robotun ağındaysa emülatördeki uygulama da robota ulaşır.
-- **Sorun olursa:** Uygulama hataları logcat'e yazar:
+- **Yerel ağ izni (Android 16+):** Yeni Android sürümleri yerel ağdaki cihazlara erişimi bir izne bağlıyor (`ACCESS_LOCAL_NETWORK`, ekranda "yakındaki cihazlar"). İzin yoksa istekler robota hiç ulaşmaz ve ekran "Bağlanıyor…"da kalır. Uygulama izni "Bağlan"da ve paneli açarken ister. Emülatörde robot yerel ağda görünmediği için bu sorun yalnız telefonda çıktı.
+- **İnternet yok uyarısı:** `DENGE-ROBOT` ağında internet yoktur. Telefon bu ağdan kendiliğinden ayrılmak isteyebilir; çıkan uyarıda "bağlı kal" seçilmeli. Uygulama istekleri bilerek Wi-Fi üzerinden açıyor (`AndroidTransport`); panel açıkken bütün uygulama Wi-Fi'a bağlanıyor. Mobil veriyi kapatmak gerekmemeli. **Gerçek telefonda henüz doğrulanmadı.**
+- **Emülatör:** İnternete Mac'in Wi-Fi'ı üzerinden çıkar. Mac robotun ağındaysa emülatördeki uygulama da robota ulaşır. Mac'in aynı anda internete de çıkması gerekiyorsa (ör. yapay zekâyla çalışırken) internet ikinci bir yoldan (Ethernet, USB) gelmeli ve ağ servis sırasında Wi-Fi'ın üstünde olmalı.
+- **Emülatör yavaş:** Emülatörün sanal ağı her isteğe ~0,5 s ekliyor. Kopma ölçümü için emülatör değil telefon kullanılmalı.
+- **Sorun olursa:** Son hata ekranda bağlantı rozetinin altında görünür. Ayrıca logcat'e yazılır:
   ```sh
   adb logcat -s WifiRobotLink
   ```
@@ -90,13 +99,21 @@ Uygulamada "Gerçek robot · Wi-Fi" seçilir, adres `127.0.0.1:8080` yazılır.
 
 `10.0.2.2` (emülatörden bilgisayara giden özel adres) çalışmaz. Uygulama istekleri Wi-Fi üzerinden gönderiyor, emülatörün Wi-Fi'ı ise bu adrese ulaşmıyor. Bu yüzden `adb reverse` kullanılıyor.
 
-### İlk gerçek robot testi (henüz yapılmadı)
+### Gerçek robotla ilk test (21.12.2026, emülatörden)
 
-Motorlar kapalıyken, salt okuma:
-1. Uygulamayı bağla. Görülmesi gerekenler: "Bağlı · 2 Hz", "Durum · (mod)", "Motorlar kapalı", şarj "ölçülmüyor".
-2. Robotu elle öne ve arkaya eğ. Uygulamadaki eğim, robotun panelindekiyle (`http://192.168.4.1`) aynı değişmeli; işaret (+/−) de aynı olmalı.
-3. Wi-Fi'ı 3–4 s kapatıp aç. "Bağlantı koptu" çıkmalı, sayaç artmalı, sonra bağlantı kendiliğinden geri gelmeli.
-4. Sonraki denemede robot dengedeyken durum "Dengede" görünmeli. Dururken "Hareket ediyor" görünüyorsa `DengeState.MOVING_SPEED` yükseltilmeli.
+| Ne | Sonuç |
+|---|---|
+| Bağlantı ve değerler | ✅ "Bağlı", "Durum · hold", "Motorlar kapalı", şarj "ölçülmüyor"; değerler robotunkiyle aynı |
+| Eğim işareti | ✅ Robot **öne eğilince +, arkaya eğilince −**. Uygulama aynı işaretle gösteriyor. |
+| Kopma | ✅ Wi-Fi kapanınca "Bağlantı koptu", sayaç bir kez artıyor |
+| Yeniden bağlanma | ✅ Robot yeniden başladıktan sonra kendiliğinden bağlandı |
+| Hız | Düzeltmelerden sonra ~1,7 paket/s (önce 0,7) |
+| 2 s'den uzun kopma | ⚠️ Robot ara sıra ~1,5 s geç yanıt veriyor. Mac'ten 60 s ölçümde en uzun boşluk 1,95 s (sınıra çok yakın). Emülatörde ek gecikme yüzünden dakikada ~1–2 kopma. **Telefonda ölçülmeli.** |
+| Durum eşikleri | Robot hareket ederken henüz denenmedi. Dururken "Hareket ediyor" görünürse `DengeState.MOVING_SPEED` yükseltilmeli. |
+
+Bu testte bulunup düzeltilenler (`WifiRobotLink`, `AndroidTransport`):
+- Sorgular yanıtı beklemeden sabit tempoda (0,5 s) başlıyor; takılan sorgu varken ikincisi paralel başlıyor (en fazla 2). Sonradan gelen eski yanıt atılıyor.
+- Bağlantı açık tutulup yeniden kullanılıyor. Android'in bağlantı havuzu `Network` nesnesine bağlı; nesne her sorguda yeniden alınınca her seferinde yeni bağlantı açılıyordu.
 
 ## Kod nasıl düzenlendi
 
@@ -115,11 +132,12 @@ WifiRobotLink ─┘
 | `robot/LinkWatch.kt` | Bağlantı bekçisi: 2,1 s paket gelmezse "koptu" |
 | `robot/MockRobotLink.kt` | Sahte robot ve senaryoları |
 | `robot/ReplayRobotLink.kt` | CSV kaydını oynatır. Kayıt: `app/src/main/assets/balance-08.csv` (`DENGE_ROBOTU/olcumler`'den kopya). |
-| `robot/WifiRobotLink.kt` | Gerçek robot. Yanıt gelmeyen sorgu sıra numarasını atlatır, kayıp paket olarak sayılır. |
+| `robot/WifiRobotLink.kt` | Gerçek robot. Sabit tempo, paralel sorgu (en fazla 2). Yanıt gelmeyen sorgu sıra numarasını atlatır, kayıp paket olarak sayılır. |
 | `robot/DengeState.kt` | Robot yanıtını pakete çevirir, yarıda kesilen yanıtı onarır, durumu belirler |
-| `robot/AndroidTransport.kt` | Android'e özel kısım: Wi-Fi üzerinden HTTP, kayıt dosyasını okuma |
+| `robot/AndroidTransport.kt` | Android'e özel kısım: Wi-Fi üzerinden ve açık tutulan bağlantıyla HTTP, uygulamayı Wi-Fi'a bağlama, kayıt dosyasını okuma |
 | `ui/DashboardViewModel.kt` | Kaynak seçimi, adres, kayıp paket ve kopma sayaçları |
-| `ui/MainActivity.kt` | Ekran |
+| `ui/MainActivity.kt` | Ana ekran, yerel ağ izni |
+| `ui/RobotPanelScreen.kt` | Robotun web panelini WebView'de açar; uygulama arka plana geçince ya da panel kapanınca panele kumandayı bırakmasını söyler |
 
 **Durum nasıl belirleniyor** (`DengeState.classify`), şu sırayla:
 1. Hata → "Hata"
@@ -134,7 +152,7 @@ Eşikler kayda bakılarak seçildi, robotta denenmedi.
 
 ## Sıradaki işler
 
-1. **Gerçek robotla okuma testi.** Yukarıdaki dört adım.
+1. **Telefonda doğrulama.** Bağlantı (yerel ağ izniyle), 2 dakikada kayıp paket ve 2 s'den uzun kopma sayısı, robot panelinden Drive (önce tekerler havada). Robot hareket ederken durumun "Hareket ediyor / Dönüyor / Dengede" doğru görünmesi.
 2. **Şarj sinyali (robot tarafı, elektrik ekibi + Cem ile).** Şarj kartının CHG/STAT çıkışı robota bağlanıp `/api/state`'e bir alan olarak eklenmeli. Firmware'de istasyon için GPIO13 ayrılmış ama kullanılmıyor. Değişiklik `RobotWeb.cpp`'de, yani "dikkatle" bölgesinde. Bu olmadan C4.1'in şarj kısmı ve şarj görevi değerlendirilemez. **En uzun sürecek iş bu; erken başlanmalı.**
 3. **Hareket sınıflandırıcı ve görev değerlendirici.** Düz Kotlin, kameradan bağımsız yazılır ve testle doğrulanır.
    - Konum geçmişinden: hareket ediyor / dönüyor / dengede; ileri / geri / sağ / sol. "Toparlanıyor" robotun eğiminden gelir.
@@ -157,10 +175,9 @@ Eşikler kayda bakılarak seçildi, robotta denenmedi.
 
 - **Kamera düzeni:** Telefon test alanına yukarıdan mı (tripod, ~1,5–2 m) yoksa yandan mı bakacak? Yukarıdan bakış daha temiz ölçüm verir.
 - **İşaretler:** Robota, kutuya ve istasyona işaret yapıştırılmasını ekip kabul ediyor mu? Son değerlendirmeden önce takılmalılar; sonra mekanik değişiklik yasak.
-- **Dal:** `robot-wifi-baglantisi` dalı henüz `main`'e birleştirilmedi.
 
 ## Yapay zekâ ile devam edeceksen
 
 Şunu yaz:
 
-> Bu, DENGE denge robotunun Android uygulaması. Önce mobil/OKU_BENI.md ve DENGE_ROBOTU/OKU_BENI.md dosyalarını oku. Uygulama robota yalnız okuyarak bağlanır; robota komut gönderen bir şey ekleme, robotun yazılımını değiştirme, bunları önermeden önce bana sor. Yeni mantığı kameradan ve Android'den bağımsız yaz ve birim testleriyle doğrula. Yapmak istediğim şey: ...
+> Bu, DENGE denge robotunun Android uygulaması. Önce mobil/OKU_BENI.md ve DENGE_ROBOTU/OKU_BENI.md dosyalarını oku. Ana ekran robota yalnız okuyarak bağlanır; komutlar yalnız robotun kendi paneli üzerinden gider. Robota komut gönderen yeni bir şey ekleme, robotun yazılımını değiştirme; bunları önermeden önce bana sor. Motorları çalıştıran her adımdan önce benden açık onay al. Yeni mantığı kameradan ve Android'den bağımsız yaz ve birim testleriyle doğrula. Yapmak istediğim şey: ...
