@@ -6,6 +6,7 @@ import com.cdtp.mobil.robot.LinkState
 import com.cdtp.mobil.robot.MockRobotLink
 import com.cdtp.mobil.robot.RobotLink
 import com.cdtp.mobil.robot.Scenario
+import com.cdtp.mobil.robot.WifiRobotLink
 import com.cdtp.mobil.robot.watchLink
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,8 +15,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Verinin nereden geldiği. */
+enum class Source(val label: String, val rate: String) {
+    MOCK("Sahte robot", "1 Hz"),
+    RECORDING("Gerçek kayıt · balance-08", "10 Hz"),
+    WIFI("Gerçek robot · Wi-Fi", "2 Hz"),
+}
+
+/** Bağlanırken seçilenler: kaynak, sahte robotun senaryosu, gerçek robotun adresi. */
+data class LinkChoice(val source: Source, val scenario: Scenario, val address: String)
+
 data class DashboardState(
+    val source: Source = Source.MOCK,
     val scenario: Scenario = Scenario.BALANCE_PASS,
+    val address: String = WifiRobotLink.DEFAULT_ADDRESS,
     val running: Boolean = false,
     val link: LinkState = LinkState.Waiting,
     /** seq atlamalarından sayılan kayıp paket sayısı. */
@@ -24,9 +37,9 @@ data class DashboardState(
     val dropouts: Int = 0,
 )
 
-/** Robot kaynağı dışarıdan verilir: bugün sahte robot, BLE gelince gerçek robot. */
+/** Robot kaynağı dışarıdan verilir; ekran hangi kaynağın bağlı olduğunu bilmez. */
 class DashboardViewModel(
-    private val linkFor: (Scenario) -> RobotLink = { MockRobotLink(it) },
+    private val linkFor: (LinkChoice) -> RobotLink = { MockRobotLink(it.scenario) },
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DashboardState())
@@ -34,17 +47,28 @@ class DashboardViewModel(
 
     private var job: Job? = null
 
+    fun selectSource(source: Source) {
+        _state.update { it.copy(source = source) }
+        if (_state.value.running) start()
+    }
+
     fun selectScenario(scenario: Scenario) {
         _state.update { it.copy(scenario = scenario) }
         if (_state.value.running) start()
     }
 
+    /** Adres yalnız bir sonraki bağlanmada kullanılır; yazarken bağlantı bozulmaz. */
+    fun setAddress(address: String) {
+        _state.update { it.copy(address = address) }
+    }
+
     fun start() {
         job?.cancel()
         _state.update { it.copy(running = true, link = LinkState.Waiting, lostPackets = 0, dropouts = 0) }
+        val choice = _state.value.let { LinkChoice(it.source, it.scenario, it.address) }
         var lastSeq: Long? = null
         job = viewModelScope.launch {
-            linkFor(_state.value.scenario).telemetry().watchLink().collect { link ->
+            linkFor(choice).telemetry().watchLink().collect { link ->
                 var gap = 0L
                 if (link is LinkState.Live) {
                     lastSeq?.let { gap = (link.last.seq - it - 1).coerceAtLeast(0) }

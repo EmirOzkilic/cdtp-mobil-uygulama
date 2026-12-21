@@ -1,9 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Gerçek robot: Wi-Fi'de http://192.168.4.1 adresinden durum okunur. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- İnternetsiz DENGE-ROBOT ağını bulup isteği o ağdan göndermek için. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <application
         android:label="ÇDTP Robot"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:usesCleartextTraffic="true">
+        <!-- Robotta HTTPS yok; adres yerel ağda değişebildiği için düz HTTP'ye izin verildi. -->
         <activity
             android:name=".ui.MainActivity"
             android:exported="true">
