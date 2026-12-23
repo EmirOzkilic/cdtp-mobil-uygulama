@@ -2,9 +2,9 @@
 
 DENGE robotunun telefon uygulaması (Android, Kotlin, Jetpack Compose). Şartnamedeki **modül D / puan C4**'ü karşılamak için yazılıyor: robottan eğim ve şarj bilgisini almak, kamerayla robotun hareketini izlemek, görevi değerlendirip rapor üretmek.
 
-Durum tarihi: **23 Aralık 2026.**
+Durum tarihi: **24 Aralık 2026.**
 
-**Kısaca:** Uygulama robotun Wi-Fi'ından canlı eğim, mod ve hata bilgisini okuyor; bu, **gerçek robotla emülatörden denendi** (21.12.2026). Robotun kendi kumanda paneli (ARM, Drive, kalibrasyon) uygulamanın içinden açılabiliyor. Gerçek telefonda bağlantı ve Drive **henüz doğrulanmadı**. Kamera takibi yazıldı, simülatörde ve emülatörde denendi; **gerçek telefon kamerası ve gerçek robotla denenmedi**. Görev seçimi ve rapor kısmı **yazılmadı**.
+**Kısaca:** Uygulama robotun Wi-Fi'ından canlı eğim, mod ve hata bilgisini okuyor; bu, **gerçek robotla emülatörden denendi** (21.12.2026). Robotun kendi kumanda paneli (ARM, Drive, kalibrasyon) uygulamanın içinden açılabiliyor. Gerçek telefonda bağlantı ve Drive **henüz doğrulanmadı**. Kamera takibi, görev testi ve imzalı kayıt yazıldı, simülatörde ve emülatörde denendi; **gerçek telefon kamerası ve gerçek robotla denenmedi**.
 
 ## Önce bunları oku
 
@@ -23,8 +23,8 @@ Durum tarihi: **23 Aralık 2026.**
 |---|---|
 | 1. Robottan eğim ve şarj bilgisi, en az 1 Hz, 2 s'den uzun kopma yok | **Eğim hazır**, robotla doğrulandı (emülatörde ~1,7 paket/s). Kopma ve kayıp paket sayılıyor. **2 s koşulu telefonda ölçülmeli** (aşağıda). **Şarj yok:** robot ölçmüyor. |
 | 2. Hareket ve yönü kameradan algılayıp canlı göstermek | **Simülatörde çalışıyor** (Kamera sekmesi). Gerçek telefonda denenmedi. |
-| 3. Seçilen görevin otomatik değerlendirilmesi | Yok |
-| 4. Video veya zaman damgalı kayıtla, sonradan değiştirilemeyen rapor | Yok |
+| 3. Seçilen görevin otomatik değerlendirilmesi | **Simülatörde çalışıyor** (Test sekmesi). Şarjlı görevler, robot şarj bilgisi göndermeden **geçemez**. |
+| 4. Video veya zaman damgalı kayıtla, sonradan değiştirilemeyen rapor | **Hazır:** 0,2 s aralıklı, zaman damgalı ve imzalı kayıt. Video çekilmiyor. |
 
 Uygulamada üç veri kaynağı var; "Bağlantı" sekmesinden seçiliyor:
 
@@ -44,6 +44,7 @@ Uygulamada üç veri kaynağı var; "Bağlantı" sekmesinden seçiliyor:
 |---|---|---|
 | 1, robot | 57 mm | L3 kapağın üstü, yerden 184,6 mm, eksenin 24 mm arkası (önde acil stop var); alt kenarı robotun önüne bakar |
 | 2, istasyon | 50 mm | Kulenin üstü, yerden 142 mm; alt kenarı istasyonun arkasına bakar |
+| 3, ilaç kutusu | 36 mm | Kutunun üstü, yönü fark etmez. Yalnız Test sekmesi kullanır. |
 
 Boy veya yer değişirse `Markers` (`kamera/FloorTracker.kt`) güncellenmeli; yanlış boy bütün mesafeleri aynı oranda bozar.
 
@@ -54,9 +55,29 @@ Boy veya yer değişirse `Markers` (`kamera/FloorTracker.kt`) güncellenmeli; ya
 - **Simülatörle deneme:** "Bağlantı"da `127.0.0.1:8090`'a bağlan, "Kamera"da "Simülatör"ü seç. Simülatör sayfası tarayıcıda açık ve görünür olmalı.
 - **Ölçümü kaydetme:** `adb shell setprop log.tag.KameraOlcum DEBUG`, sonra `adb logcat -s KameraOlcum`.
 
+### Görev testi
+
+"Test" sekmesinde görev seçilir, "Testi başlat"a basılır. Test tamamlanınca kendiliğinden, istenirse "Testi bitir" ile biter. Bütün ölçütler tutarsa GEÇTİ (5/5), biri bile tutmazsa KALDI (0/5).
+
+| Görev | Geçme koşulu |
+|---|---|
+| Statik denge | 30 ± 2 s, en çok 10 cm kayma* |
+| Yönlendirme | İleri/geri 0,8–1,2 m, en çok 20° sapma*; sağa/sola 90 ± 20°*; sonunda 3 s durma |
+| Şarja yanaşma | Park yerine 10–45 cm uzaktan başlama*, yanaşma, 5 s içinde şarj |
+| Şarj bilgisi | Çekilince 2 s içinde kesilme, geri konunca 5 s içinde başlama |
+| Bütünleşik görev | En az 0,8 m gidiş, 5 s bekleme, yanaşma, 5 s içinde şarj |
+| Hepsinde | Kamera robotu karelerin %80'inde ölçer, 2 s'den uzun kaybetmez* (Şarj bilgisi'nde 5 s); robot bağlantısı 2 s'den uzun kopmaz; eğim 45°'nin altında*; kutu robotun üstünde |
+
+\* Şartnamede yok, uygulamanın kendi eşiği; ekranda da öyle yazar. Hepsi `gorev/TaskRun.kt` sonunda.
+
+- **Kutunun yeri:** Telefon yandan bakıyorsa kutuyu kapağın telefona **uzak** tarafına koy. Yakındaki kutu robotun marker'ını kapatır, test başlamaz.
+- **İstasyon** şarjlı görevlerde baştan görünmeli. Test sırasında görüş alanına girerse ölçüm sıfırlanır ve test kalır.
+- **Kayıt:** Uygulamanın kendi klasöründe durur, telefonun anahtar kasasındaki anahtarla imzalanır. Değiştirilen kayıt "GEÇERSİZ" görünür. Dışarı kaydedilen dosya aynı telefonda "Kayıt dosyası doğrula" ile denetlenir. Uygulama silinirse anahtar ve kayıtlar da silinir.
+- **Sınırları:** Komutun eldivenden mi geldiğini ve robota elle dokunulup dokunulmadığını bilemez. Şarj göstergesinin ışığına değil, robotun gönderdiği şarj bilgisine bakar.
+
 ## ⛔ Dikkat
 
-- **Robot ve Kamera sekmeleri yalnız okur.** `GET /api/state` dışında istek göndermez: oturum açmaz, komut göndermez, kumandayı almaz. Motorları çalıştıramaz, robotu yöneten bilgisayara veya eldivene karışmaz.
+- **Robot, Kamera ve Test sekmeleri yalnız okur.** `GET /api/state` dışında istek göndermez: oturum açmaz, komut göndermez, kumandayı almaz. Motorları çalıştıramaz, robotu yöneten bilgisayara veya eldivene karışmaz.
 - **Robot paneli komut gönderir, motorlar çalışır.** Panel açıkken elin güç kesicide olsun; robotta Wi-Fi koparsa motorlar durmaz (`DENGE_ROBOTU/OKU_BENI.md`, Güvenlik). İlk sürüşler tekerler havadayken. Robot aynı anda tek kumandaya izin verir; başka cihaz kumandadaysa komut reddedilir.
 - **Paneldeki Tuning sekmesine dokunma.** Değişiklik robota anında uygulanır.
 - **Jüride panel kullanılmaz.** Şartname 5.1: kabul testinde komutlar yalnız eldivenden gelir, telefondan elle komut yasak.
@@ -75,7 +96,7 @@ export PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator
 ```
 
 ```sh
-./gradlew testDebugUnitTest          # birim testleri (52 test)
+./gradlew testDebugUnitTest          # birim testleri (67 test)
 ./gradlew assembleDebug              # APK: app/build/outputs/apk/debug/app-debug.apk
 emulator -avd ADI &                # emülatörü başlat
 adb install -r app/build/outputs/apk/debug/app-debug.apk
@@ -179,8 +200,11 @@ WifiRobotLink ─┘
 | `robot/DengeState.kt` | Robot yanıtını pakete çevirir, yarıda kesilen yanıtı onarır, durumu belirler |
 | `robot/AndroidTransport.kt` | Android'e özel kısım: Wi-Fi üzerinden ve açık tutulan bağlantıyla HTTP, uygulamayı Wi-Fi'a bağlama, kayıt dosyasını okuma |
 | `ui/DashboardViewModel.kt` | Kaynak seçimi, adres, kayıp paket ve kopma sayaçları |
-| `ui/MainActivity.kt` | Üç sekme, yerel ağ izni |
+| `ui/MainActivity.kt` | Dört sekme, yerel ağ izni |
 | `ui/RobotScreen.kt`, `ui/LinkScreen.kt`, `ui/CameraScreen.kt` | Sekmelerin ekranları |
+| `ui/TestScreen.kt`, `ui/TestViewModel.kt` | Görev seçimi, canlı test, sonuç ve kayıtlar |
+| `gorev/TaskRun.kt` | Görevler, ölçütler ve eşikler; düz Kotlin |
+| `gorev/Record.kt`, `gorev/RecordStore.kt` | İmzalı kaydı yazma, doğrulama, saklama |
 | `ui/CameraViewModel.kt` | Kareyi konuma ve harekete çevirir |
 | `kamera/PhoneCamera.kt`, `kamera/PhoneSensors.kt` | Arka kamera (CameraX), lens bilgisi, yerçekimi ve jiroskop |
 | `kamera/SimCamera.kt` | Simülatörün `/kamera.jpg` görüntüsü |
@@ -198,27 +222,20 @@ WifiRobotLink ─┘
 
 Eşikler kayda bakılarak seçildi, robotta denenmedi.
 
-**Testler:** `app/src/test/`. Robota, ağa ve Android'e bağlı olmayan her şey burada sanal zamanla test ediliyor. Yeni mantık da (hareket sınıflandırıcı, görev değerlendirici) bu şekilde yazılmalı.
+**Testler:** `app/src/test/`. Robota, ağa ve Android'e bağlı olmayan her şey burada sanal zamanla test ediliyor. Yeni mantık da bu şekilde yazılmalı.
 
 ## Sıradaki işler
 
 1. **Telefonda doğrulama.** Bağlantı (yerel ağ izniyle), 2 dakikada kayıp paket ve 2 s'den uzun kopma sayısı, robot panelinden Drive (önce tekerler havada). Robot hareket ederken durumun "Hareket ediyor / Dönüyor / Dengede" doğru görünmesi.
 2. **Şarj sinyali (robot tarafı, elektrik ekibi + Cem ile).** Şarj kartının CHG/STAT çıkışı robota bağlanıp `/api/state`'e bir alan olarak eklenmeli. Firmware'de istasyon için GPIO13 ayrılmış ama kullanılmıyor. Değişiklik `RobotWeb.cpp`'de, yani "dikkatle" bölgesinde. Bu olmadan C4.1'in şarj kısmı ve şarj görevi değerlendirilemez. **En uzun sürecek iş bu; erken başlanmalı.**
-3. **Görev değerlendirici.** Düz Kotlin, kameradan bağımsız yazılır ve testle doğrulanır.
-   - Konum geçmişinden hareket hazır (`MotionTracker`). "Toparlanıyor" robotun eğiminden gelir.
-   - Görev ölçütleri (şartname 5.2):
-     - Statik denge: 30 s ±2
-     - Yönlendirme: 0,8–1,2 m ve doğru yön
-     - Şarj: yanaştıktan sonra 5 s içinde başlar
-     - Bütünleşik görev: 5 s bekleme, ~1 m, kutu düşmez, istasyona varış
-4. **Kamerayı gerçek telefonda doğrula.** Marker'lar takılı robotla: 1 m ileri, 90° dönüş ve istasyona yanaşma; sonuçları cetvelle karşılaştır. İlaç kutusunun düştüğünü görmek için kutu marker'ı eklenmedi (boyu ve yeri belli değil).
-5. **Test ekranı.** Görev seçimi, "Testi Başlat / Bitir", sayaç, kamera kaydı, canlı durum, tamamlanma koşulunda otomatik bitiş.
-6. **Rapor.** Her test için video, zaman damgalı ölçüm kaydı (konum + eğim) ve sonuç dosyası. Uygulamada düzenleme yolu yok; dosyaların SHA-256 özeti rapora yazılır ve ekranda gösterilir.
+3. **Kamerayı gerçek telefonda doğrula.** Üç marker takılı robotla: 1 m ileri, 90° dönüş ve istasyona yanaşma; sonuçları cetvelle karşılaştır.
+4. **Test sekmesini gerçek robotla doğrula.** Her görevi bir geçecek, bir kalacak şekilde dene. Uygulama eşikleri (kayma, sapma, kamera kaybı) gerçek ölçümlere göre ayarlanmalı.
+5. **Toparlanma testi (C1.4)** yok: ±10°'den 10 s içinde toparlanma şartname 5.2'nin görev listesinde değil.
 
 ## Açık kararlar
 
 - **Kamera düzeni:** Telefon test alanının neresinde duracak? Dik bakış daha doğru ölçer.
-- **İşaretler:** Kutuya da işaret yapıştırılacak mı? Son değerlendirmeden önce takılmalılar; sonra mekanik değişiklik yasak.
+- **İşaretler:** Üçü de son değerlendirmeden önce takılmalı; sonra mekanik değişiklik yasak.
 
 ## Yapay zekâ ile devam edeceksen
 

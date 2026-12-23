@@ -97,6 +97,7 @@ private fun needsLocalNetworkPermission(context: Context): Boolean =
 private enum class Tab(val label: String, val icon: Int) {
     ROBOT("Robot", R.drawable.ic_robot),
     CAMERA("Kamera", R.drawable.ic_camera),
+    TEST("Test", R.drawable.ic_test),
     LINK("Bağlantı", R.drawable.ic_link),
 }
 
@@ -105,6 +106,9 @@ private fun App(vm: DashboardViewModel = dashboardViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var tab by rememberSaveable { mutableStateOf(Tab.ROBOT) }
+    val tests: TestViewModel = viewModel()
+    // Test sürerken ekran değişirse kamera durur ve test boşa gider.
+    val testing = tests.state.collectAsStateWithLifecycle().value.live != null
     var panelOpen by rememberSaveable { mutableStateOf(false) }
     // İzin verilse de verilmese de dene; izin yoksa hata ekranda görünür.
     val askForPanel = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -130,6 +134,7 @@ private fun App(vm: DashboardViewModel = dashboardViewModel()) {
             when (tab) {
                 Tab.ROBOT -> RobotScreen(state, connect, vm::stop) { tab = Tab.LINK }
                 Tab.CAMERA -> CameraScreen(state)
+                Tab.TEST -> TestScreen(state, vm)
                 Tab.LINK -> LinkScreen(state, vm, connect, openPanel)
             }
         }
@@ -142,6 +147,7 @@ private fun App(vm: DashboardViewModel = dashboardViewModel()) {
                     NavigationRailItem(
                         selected = t == tab,
                         onClick = { tab = t },
+                        enabled = t == tab || !testing,
                         icon = { Icon(painterResource(t.icon), contentDescription = null) },
                         label = { Text(t.label) },
                     )
@@ -158,6 +164,7 @@ private fun App(vm: DashboardViewModel = dashboardViewModel()) {
                     NavigationBarItem(
                         selected = t == tab,
                         onClick = { tab = t },
+                        enabled = t == tab || !testing,
                         icon = { Icon(painterResource(t.icon), contentDescription = null) },
                         label = { Text(t.label) },
                     )

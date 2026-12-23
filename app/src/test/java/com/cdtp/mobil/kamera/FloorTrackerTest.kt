@@ -174,6 +174,36 @@ class FloorTrackerTest {
         assertEquals(-1.0, PhoneSensors.toCamera(floatArrayOf(0f, 0f, 9.8f), 0)[2], 1e-6)
     }
 
+    /** Robotun önüne [ahead], soluna [side] uzaklıkta, [z] yükseklikte duran kutu. */
+    private fun box(cam: Camera, x: Double, y: Double, heading: Double, ahead: Double, side: Double, z: Double): Marker {
+        val a = heading * PI / 180
+        val h = Markers.BOX.size / 2
+        fun c(dx: Double, dy: Double) = cam.px(
+            doubleArrayOf(
+                x - cos(a) * (ahead + dx * h) + sin(a) * (side + dy * h),
+                y - sin(a) * (ahead + dx * h) - cos(a) * (side + dy * h), z,
+            ),
+        )
+        return Marker(Markers.BOX.id, listOf(c(-1.0, -1.0), c(-1.0, 1.0), c(1.0, 1.0), c(1.0, -1.0)))
+    }
+
+    @Test
+    fun `kutunun robotun ustunde olup olmadigi anlasilir`() {
+        val overhead = Camera(doubleArrayOf(-0.75, -0.02, 2.0), doubleArrayOf(-0.75, 0.0, 0.0))
+        for (cam in listOf(tripod, overhead)) for (heading in listOf(0.0, 70.0, 180.0)) {
+            fun seen(vararg m: Marker) =
+                FloorTracker().locate(frame(cam, robot(cam, -0.7, 0.1, heading), station(cam), *m)).box
+            assertEquals(null, seen())
+            // Kutunun boyu bilinenden 2 cm farklı olsa da.
+            for (z in listOf(0.187, 0.207, 0.227)) {
+                assertEquals(true, seen(box(cam, -0.7, 0.1, heading, -0.024, -0.061, z)))
+                assertEquals(true, seen(box(cam, -0.7, 0.1, heading, 0.03, 0.05, z)))
+            }
+            // Yere, robotun önüne düşmüş.
+            assertEquals(false, seen(box(cam, -0.7, 0.1, heading, 0.2, 0.08, 0.022)))
+        }
+    }
+
     @Test
     fun `odak uzakligi piksele cevrilir`() {
         // 6 mm lens, 1,2 µm piksel, 8000 x 6000 sensör: 5000 px; 1920 px'te 1200.

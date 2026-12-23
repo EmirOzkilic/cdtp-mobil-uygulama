@@ -2,6 +2,9 @@ package com.cdtp.mobil.ui
 
 import android.graphics.Bitmap
 import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import com.cdtp.mobil.kamera.FloorTracker
 import com.cdtp.mobil.kamera.Frame
@@ -17,7 +20,13 @@ import kotlinx.coroutines.flow.update
 data class CameraState(
     /** İlk kare geldi mi. */
     val started: Boolean = false,
+    /** Karenin zamanı; yeni kareyi ayırt etmek için. */
+    val frameMs: Long = 0,
     val report: MotionReport = MotionReport(),
+    /** Robotun yeri bu karede ölçüldü mü. */
+    val tracked: Boolean = false,
+    /** İlaç kutusu robotun üstünde mi; null, görünmüyor. */
+    val box: Boolean? = null,
     val miss: Miss? = null,
     val markers: List<Marker> = emptyList(),
     val width: Int = 3,
@@ -34,6 +43,15 @@ class CameraViewModel : ViewModel() {
     private val _state = MutableStateFlow(CameraState())
     val state: StateFlow<CameraState> = _state.asStateFlow()
 
+    /** Görüntü telefonun kamerasından değil, simülatörden mi geliyor. */
+    var simulator by mutableStateOf(false)
+        private set
+
+    fun useSimulator(on: Boolean) {
+        simulator = on
+        restart()
+    }
+
     /** Robottan gelen güncel eğim; bağlantı yoksa 0. */
     @Volatile var tiltDeg = 0.0
 
@@ -49,7 +67,10 @@ class CameraViewModel : ViewModel() {
         _state.update {
             it.copy(
                 started = true,
+                frameMs = frame.timeMs,
                 report = report,
+                tracked = fix.pose != null,
+                box = fix.box,
                 // Tek tük kaçan karede uyarı yanıp sönmesin; konum gerçekten kaybolunca yazılır.
                 miss = if (report.pose == null) fix.miss else null,
                 markers = frame.markers,

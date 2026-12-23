@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -68,7 +69,29 @@ import kotlin.math.abs
 @Composable
 fun CameraScreen(robot: DashboardState, vm: CameraViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
-    var simulator by rememberSaveable { mutableStateOf(false) }
+    CameraLayout(robot, vm, state) {
+        Details(state, robot, (robot.link as? LinkState.Live)?.last?.tilt, vm::resetMeasurement)
+        CameraChoice(vm)
+    }
+}
+
+@Composable
+fun CameraChoice(vm: CameraViewModel) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(!vm.simulator, { vm.useSimulator(false) }, { Text("Telefon kamerası") })
+        FilterChip(vm.simulator, { vm.useSimulator(true) }, { Text("Simülatör") })
+    }
+}
+
+/** Kamera görüntüsü ve altında (telefon yatıksa yanında) [details]. [share]: dikeyde görüntüye ayrılan en büyük pay. */
+@Composable
+fun CameraLayout(
+    robot: DashboardState,
+    vm: CameraViewModel,
+    state: CameraState,
+    share: Float = 0.58f,
+    details: @Composable ColumnScope.() -> Unit,
+) {
     val live = (robot.link as? LinkState.Live)?.last
     // Robotun eğimi yalnız gerçek robot ya da simülatörden gelirken görüntüyle ilgilidir.
     SideEffect { vm.tiltDeg = if (robot.source == Source.WIFI) live?.tilt ?: 0.0 else 0.0 }
@@ -80,26 +103,21 @@ fun CameraScreen(robot: DashboardState, vm: CameraViewModel = viewModel()) {
         val view = @Composable { modifier: Modifier ->
             Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
                 val fit = Modifier.aspectRatio(state.width.toFloat() / state.height, matchHeightConstraintsFirst = wide)
-                if (simulator) SimulatorView(robot.address, state, vm, fit) else PhoneView(vm, fit)
+                if (vm.simulator) SimulatorView(robot.address, state, vm, fit) else PhoneView(vm, fit)
                 Overlay(state, fit)
             }
         }
-        val details = @Composable { modifier: Modifier ->
+        val scrolled = @Composable { modifier: Modifier ->
             Column(
                 modifier.verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Details(state, robot, live?.tilt, vm::resetMeasurement)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(!simulator, { simulator = false; vm.restart() }, { Text("Telefon kamerası") })
-                    FilterChip(simulator, { simulator = true; vm.restart() }, { Text("Simülatör") })
-                }
-            }
+                content = details,
+            )
         }
         if (wide) {
-            Row { view(Modifier.weight(1.4f).fillMaxHeight()); details(Modifier.weight(1f).fillMaxHeight()) }
+            Row { view(Modifier.weight(1.4f).fillMaxHeight()); scrolled(Modifier.weight(1f).fillMaxHeight()) }
         } else {
-            Column { view(Modifier.fillMaxWidth().heightIn(max = available * 0.58f)); details(Modifier.fillMaxWidth().weight(1f)) }
+            Column { view(Modifier.fillMaxWidth().heightIn(max = available * share)); scrolled(Modifier.fillMaxWidth().weight(1f)) }
         }
     }
 }
@@ -143,7 +161,7 @@ private fun Details(state: CameraState, robot: DashboardState, tilt: Double?, on
 }
 
 @Composable
-private fun Cells(vararg cells: Pair<String, String>) {
+fun Cells(vararg cells: Pair<String, String>) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         cells.forEach { (label, value) -> Metric(label, value, Modifier.weight(1f), compact = true) }
     }
@@ -158,6 +176,7 @@ private fun Overlay(state: CameraState, modifier: Modifier) {
             val color = when (m.id) {
                 Markers.ROBOT.id -> Color(0xFF3DDC84)
                 Markers.STATION.id -> Color(0xFFFFC247)
+                Markers.BOX.id -> Color(0xFF64B5F6)
                 else -> return@forEach
             }
             val path = Path().apply {

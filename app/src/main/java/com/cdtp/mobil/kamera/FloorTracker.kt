@@ -47,6 +47,12 @@ object Markers {
     /** Kulenin üstü. [MarkerSpec.forward]: park etmiş robotun ekseninden kule marker'ının ortasına. */
     val STATION = MarkerSpec(id = 2, size = 0.050, height = 0.142, forward = 0.1165)
 
+    /**
+     * Robotun üstünde taşınan ilaç kutusu. Yükseklik yaklaşıktır, kutuya göre birkaç santimetre
+     * değişebilir; yalnız kutunun robotun üstünde olup olmadığına bakılır.
+     */
+    val BOX = MarkerSpec(id = 3, size = 0.036, height = 0.207, forward = 0.0)
+
     /** Teker ekseninin yerden yüksekliği; eğim düzeltmesinde kullanılır. */
     const val AXLE_HEIGHT = 0.0325
 }
@@ -67,7 +73,8 @@ enum class Miss(val text: String) {
     BAD_VIEW("Marker ölçüsü tutmuyor, daha yukarıdan bak"),
 }
 
-data class Fix(val pose: Pose?, val miss: Miss?, val stationVisible: Boolean)
+/** [box]: ilaç kutusu robotun üstünde mi; null, kutu ya da robot bu karede görünmüyor. */
+data class Fix(val pose: Pose?, val miss: Miss?, val stationVisible: Boolean, val box: Boolean? = null)
 
 /**
  * Marker köşelerinden robotun yerdeki konumunu bulur. OpenCV'ye ve Android'e bağlı değildir.
@@ -139,13 +146,20 @@ class FloorTracker(
             }
         }
 
+        val box = frame.markers.singleOrNull { it.id == Markers.BOX.id }?.let { project(frame, it, basis) }?.let { unit ->
+            val b = place(drop(unit, DoubleArray(4) { Markers.BOX.height }, phoneHeight))
+            val front = (b.x - r.x) * r.dirX + (b.y - r.y) * r.dirY + robot.forward
+            val side = -(b.x - r.x) * r.dirY + (b.y - r.y) * r.dirX
+            abs(front) < BOX_FRONT && abs(side) < BOX_SIDE
+        }
+
         // Eğim düzeltmesi: marker eksenin (yükseklik farkı) kadar üstünde, öne eğilince öne kayar.
         val ahead = robot.forward * cos(tilt) + (robot.height - Markers.AXLE_HEIGHT) * sin(tilt)
         val axleX = r.x - r.dirX * ahead
         val axleY = r.y - r.dirY * ahead
 
         val s = stationMemory ?: return Fix(
-            Pose(axleX, axleY, degrees(atan2(r.dirY, r.dirX)), toStation = false, origin), null, stationVisible,
+            Pose(axleX, axleY, degrees(atan2(r.dirY, r.dirX)), toStation = false, origin), null, stationVisible, box,
         )
         // İstasyonun alt kenarı arkasına bakar; robot park edince önü tam ters yöndedir.
         val dx = axleX - s.x
@@ -154,7 +168,7 @@ class FloorTracker(
         val y = -dx * s.dirY + dy * s.dirX
         val c = -(r.dirX * s.dirX + r.dirY * s.dirY)
         val d = -(-r.dirX * s.dirY + r.dirY * s.dirX)
-        return Fix(Pose(x, y, degrees(atan2(d, c)), toStation = true), null, stationVisible)
+        return Fix(Pose(x, y, degrees(atan2(d, c)), toStation = true), null, stationVisible, box)
     }
 
     /** Yatay düzlemin eksenleri ve yukarı yönü. Yukarıdan bakınca sağ el sistemi. */
@@ -261,5 +275,9 @@ class FloorTracker(
         const val HEIGHT_FRAMES = 40
         const val STATION_JUMP = 0.04
         const val STATION_BLEND = 0.1
+
+        /** Kapağın yarı boyu ve yarı eni, ölçüm payıyla. */
+        const val BOX_FRONT = 0.09
+        const val BOX_SIDE = 0.11
     }
 }
