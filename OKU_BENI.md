@@ -2,9 +2,9 @@
 
 DENGE robotunun telefon uygulaması (Android, Kotlin, Jetpack Compose). Şartnamedeki **modül D / puan C4**'ü karşılamak için yazılıyor: robottan eğim ve şarj bilgisini almak, kamerayla robotun hareketini izlemek, görevi değerlendirip rapor üretmek.
 
-Durum tarihi: **21 Aralık 2026.**
+Durum tarihi: **23 Aralık 2026.**
 
-**Kısaca:** Uygulama robotun Wi-Fi'ından canlı eğim, mod ve hata bilgisini okuyor; bu, **gerçek robotla emülatörden denendi** (21.12.2026). Robotun kendi kumanda paneli (ARM, Drive, kalibrasyon) uygulamanın içinden açılabiliyor. Gerçek telefonda bağlantı ve Drive **henüz doğrulanmadı**. Kamera, görev seçimi ve rapor kısmı **hiç yazılmadı**.
+**Kısaca:** Uygulama robotun Wi-Fi'ından canlı eğim, mod ve hata bilgisini okuyor; bu, **gerçek robotla emülatörden denendi** (21.12.2026). Robotun kendi kumanda paneli (ARM, Drive, kalibrasyon) uygulamanın içinden açılabiliyor. Gerçek telefonda bağlantı ve Drive **henüz doğrulanmadı**. Kamera takibi yazıldı, simülatörde ve emülatörde denendi; **gerçek telefon kamerası ve gerçek robotla denenmedi**. Görev seçimi ve rapor kısmı **yazılmadı**.
 
 ## Önce bunları oku
 
@@ -22,11 +22,11 @@ Durum tarihi: **21 Aralık 2026.**
 | Şartname (C4) | Durum |
 |---|---|
 | 1. Robottan eğim ve şarj bilgisi, en az 1 Hz, 2 s'den uzun kopma yok | **Eğim hazır**, robotla doğrulandı (emülatörde ~1,7 paket/s). Kopma ve kayıp paket sayılıyor. **2 s koşulu telefonda ölçülmeli** (aşağıda). **Şarj yok:** robot ölçmüyor. |
-| 2. Hareket ve yönü kameradan algılayıp canlı göstermek | Yok |
+| 2. Hareket ve yönü kameradan algılayıp canlı göstermek | **Simülatörde çalışıyor** (Kamera sekmesi). Gerçek telefonda denenmedi. |
 | 3. Seçilen görevin otomatik değerlendirilmesi | Yok |
 | 4. Video veya zaman damgalı kayıtla, sonradan değiştirilemeyen rapor | Yok |
 
-Uygulamada üç veri kaynağı var; ekrandaki "Kaynak" bölümünden seçiliyor:
+Uygulamada üç veri kaynağı var; "Bağlantı" sekmesinden seçiliyor:
 
 | Kaynak | Ne yapar | Ne zaman kullanılır |
 |---|---|---|
@@ -36,9 +36,27 @@ Uygulamada üç veri kaynağı var; ekrandaki "Kaynak" bölümünden seçiliyor:
 
 "Gerçek robot · Wi-Fi" seçiliyken **"Robot panelini aç"** düğmesi, robotun kendi web panelini (`http://192.168.4.1/`) uygulamanın içinde açar: ARM, motorları kapat, modlar, kalibrasyon, Hold/Glove adımları, Drive, konsol. Panelin kodu robotta (`RobotWebPage.h`); uygulama onu yalnız gösterir.
 
+### Kamera takibi
+
+"Kamera" sekmesi robotun üstündeki ve istasyondaki ArUco marker'larından robotun yerini ölçer: hareket yazısı, gidilen yol, dönüş, hız, istasyona uzaklık. Görüntü telefonda işlenir, kaydedilmez.
+
+| Marker (DICT_4X4_50) | Siyah karenin kenarı | Yeri |
+|---|---|---|
+| 1, robot | 57 mm | L3 kapağın üstü, yerden 184,6 mm, eksenin 24 mm arkası (önde acil stop var); alt kenarı robotun önüne bakar |
+| 2, istasyon | 50 mm | Kulenin üstü, yerden 142 mm; alt kenarı istasyonun arkasına bakar |
+
+Boy veya yer değişirse `Markers` (`kamera/FloorTracker.kt`) güncellenmeli; yanlış boy bütün mesafeleri aynı oranda bozar.
+
+- **Telefon:** Sabit dursun, yaklaşık 1,5 m yukarıdan ve olabildiğince dik baksın, iki marker'ı da görsün. Yandan bakınca kutu veya acil stop, robot dönerken marker'ı kapatabilir ("Aranıyor" yazar, görünce sürer).
+- **Nasıl ölçüyor:** Zeminin yönü telefonun yerçekimi sensöründen, telefonun yüksekliği marker'ın bilinen boyundan gelir. Robotun eğimi Wi-Fi'dan gelen değerle düzeltilir. İstasyon görülürse sıfır noktası park yeridir.
+- **Simülatörde ölçülen hata** (gerçek konuma göre): yukarıdan ortalama 3 mm (en çok 9), tripoddan 14–21 mm (en çok 35); yön ortalama 1°, dönerken ~3°.
+- **Lens:** Odak uzaklığı üreticinin bildirdiği değerden hesaplanır. İlk iş gerçek telefonda 1 m'lik cetvelle karşılaştır. Emülatör bu değeri yanlış bildirir (gerçeğin yarısı), onun sanal kamerasında ölçülen mesafelere bakma.
+- **Simülatörle deneme:** "Bağlantı"da `127.0.0.1:8090`'a bağlan, "Kamera"da "Simülatör"ü seç. Simülatör sayfası tarayıcıda açık ve görünür olmalı.
+- **Ölçümü kaydetme:** `adb shell setprop log.tag.KameraOlcum DEBUG`, sonra `adb logcat -s KameraOlcum`.
+
 ## ⛔ Dikkat
 
-- **Ana ekran yalnız okur.** `GET /api/state` dışında istek göndermez: oturum açmaz, komut göndermez, kumandayı almaz. Motorları çalıştıramaz, robotu yöneten bilgisayara veya eldivene karışmaz.
+- **Robot ve Kamera sekmeleri yalnız okur.** `GET /api/state` dışında istek göndermez: oturum açmaz, komut göndermez, kumandayı almaz. Motorları çalıştıramaz, robotu yöneten bilgisayara veya eldivene karışmaz.
 - **Robot paneli komut gönderir, motorlar çalışır.** Panel açıkken elin güç kesicide olsun; robotta Wi-Fi koparsa motorlar durmaz (`DENGE_ROBOTU/OKU_BENI.md`, Güvenlik). İlk sürüşler tekerler havadayken. Robot aynı anda tek kumandaya izin verir; başka cihaz kumandadaysa komut reddedilir.
 - **Paneldeki Tuning sekmesine dokunma.** Değişiklik robota anında uygulanır.
 - **Jüride panel kullanılmaz.** Şartname 5.1: kabul testinde komutlar yalnız eldivenden gelir, telefondan elle komut yasak.
@@ -57,9 +75,9 @@ export PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator
 ```
 
 ```sh
-./gradlew testDebugUnitTest          # birim testleri (31 test)
+./gradlew testDebugUnitTest          # birim testleri (52 test)
 ./gradlew assembleDebug              # APK: app/build/outputs/apk/debug/app-debug.apk
-emulator -avd Pixel_10 &             # emülatörü başlat
+emulator -avd ADI &                # emülatörü başlat
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
@@ -96,6 +114,31 @@ adb reverse tcp:8080 tcp:8080        # emülatörün 127.0.0.1:8080'ini bilgisay
 ```
 
 Uygulamada "Gerçek robot · Wi-Fi" seçilir, adres `127.0.0.1:8080` yazılır.
+
+### 3D simülatör
+
+Robotu, şarj istasyonunu ve sanal telefon kamerasını tarayıcıda gösterir. Hareket hesapla üretilir; robotun ağırlığı ve denge noktası tahmindir.
+
+```sh
+pip3 install opencv-python                 # bir kez
+python3 araclar/simulator/sunucu.py        # http://127.0.0.1:8090
+adb reverse tcp:8090 tcp:8090
+```
+
+Uygulamada adres: `127.0.0.1:8090`. Gerçek telefon için `sunucu.py --ag` ile başlat, adres olarak bilgisayarın IP'sini ve `:8090` yaz.
+
+| Adres | Ne verir |
+|---|---|
+| `/api/state` | Robotun yanıtıyla aynı alanlar |
+| `/kamera.jpg` | Sanal kameranın son karesi (sayfa açıkken yenilenir). Kamera kodu bununla denenebilir. |
+| `/sim/durum` | Robotun gerçek konumu ve eğimi; ölçümü bununla karşılaştır |
+| `/baglanti` | ESP32 ve istasyon Nano'sunun pin şeması, canlı değerlerle |
+
+**IR ile yanaşma** (`ir.py`): İstasyondaki Nano (`istasyon_nano/`) sol, sağ ve fener LED'lerinden ayrı kod yollar. Robot 3 alıcının gördüğü kod, enkoder, jiroskop ve şarj kartının CHG sinyaliyle yanaşır; gerçek konumunu kullanmaz. Batarya %20'nin altında 8 s kalırsa kendiliğinden döner (`batarya.py`).
+
+Robotta henüz olmayanlar: IR ile yanaşma, düşük bataryada dönüş ve `charging`, `batteryVoltage`, `batteryPercent` alanları (alanlar sayfadan açılır, varsayılan kapalı; adları öneridir). LED parlaklığı, batarya kapasitesi, CHG'nin şarjda GND'ye çekmesi, kutu marker'ının numarası (3), boyutu ve kutunun yeri varsayımdır. Şarj ekranda 30 kat hızlı dolar.
+
+Testler: `cd araclar/simulator && python3 -m unittest` (yaklaşık 40 s)
 
 `10.0.2.2` (emülatörden bilgisayara giden özel adres) çalışmaz. Uygulama istekleri Wi-Fi üzerinden gönderiyor, emülatörün Wi-Fi'ı ise bu adrese ulaşmıyor. Bu yüzden `adb reverse` kullanılıyor.
 
@@ -136,7 +179,14 @@ WifiRobotLink ─┘
 | `robot/DengeState.kt` | Robot yanıtını pakete çevirir, yarıda kesilen yanıtı onarır, durumu belirler |
 | `robot/AndroidTransport.kt` | Android'e özel kısım: Wi-Fi üzerinden ve açık tutulan bağlantıyla HTTP, uygulamayı Wi-Fi'a bağlama, kayıt dosyasını okuma |
 | `ui/DashboardViewModel.kt` | Kaynak seçimi, adres, kayıp paket ve kopma sayaçları |
-| `ui/MainActivity.kt` | Ana ekran, yerel ağ izni |
+| `ui/MainActivity.kt` | Üç sekme, yerel ağ izni |
+| `ui/RobotScreen.kt`, `ui/LinkScreen.kt`, `ui/CameraScreen.kt` | Sekmelerin ekranları |
+| `ui/CameraViewModel.kt` | Kareyi konuma ve harekete çevirir |
+| `kamera/PhoneCamera.kt`, `kamera/PhoneSensors.kt` | Arka kamera (CameraX), lens bilgisi, yerçekimi ve jiroskop |
+| `kamera/SimCamera.kt` | Simülatörün `/kamera.jpg` görüntüsü |
+| `kamera/MarkerDetector.kt` | Marker köşeleri (OpenCV) |
+| `kamera/FloorTracker.kt` | Köşelerden robotun yerdeki konumu; düz Kotlin |
+| `kamera/MotionTracker.kt` | Konumlardan hareket, yol, dönüş; düz Kotlin |
 | `ui/RobotPanelScreen.kt` | Robotun web panelini WebView'de açar; uygulama arka plana geçince ya da panel kapanınca panele kumandayı bırakmasını söyler |
 
 **Durum nasıl belirleniyor** (`DengeState.classify`), şu sırayla:
@@ -154,27 +204,21 @@ Eşikler kayda bakılarak seçildi, robotta denenmedi.
 
 1. **Telefonda doğrulama.** Bağlantı (yerel ağ izniyle), 2 dakikada kayıp paket ve 2 s'den uzun kopma sayısı, robot panelinden Drive (önce tekerler havada). Robot hareket ederken durumun "Hareket ediyor / Dönüyor / Dengede" doğru görünmesi.
 2. **Şarj sinyali (robot tarafı, elektrik ekibi + Cem ile).** Şarj kartının CHG/STAT çıkışı robota bağlanıp `/api/state`'e bir alan olarak eklenmeli. Firmware'de istasyon için GPIO13 ayrılmış ama kullanılmıyor. Değişiklik `RobotWeb.cpp`'de, yani "dikkatle" bölgesinde. Bu olmadan C4.1'in şarj kısmı ve şarj görevi değerlendirilemez. **En uzun sürecek iş bu; erken başlanmalı.**
-3. **Hareket sınıflandırıcı ve görev değerlendirici.** Düz Kotlin, kameradan bağımsız yazılır ve testle doğrulanır.
-   - Konum geçmişinden: hareket ediyor / dönüyor / dengede; ileri / geri / sağ / sol. "Toparlanıyor" robotun eğiminden gelir.
+3. **Görev değerlendirici.** Düz Kotlin, kameradan bağımsız yazılır ve testle doğrulanır.
+   - Konum geçmişinden hareket hazır (`MotionTracker`). "Toparlanıyor" robotun eğiminden gelir.
    - Görev ölçütleri (şartname 5.2):
      - Statik denge: 30 s ±2
      - Yönlendirme: 0,8–1,2 m ve doğru yön
      - Şarj: yanaştıktan sonra 5 s içinde başlar
      - Bütünleşik görev: 5 s bekleme, ~1 m, kutu düşmez, istasyona varış
-4. **Kamera takibi.** Önerilen yöntem: ArUco işaretleri (OpenCV) ve CameraX. İşaretin gerçek boyutu bilindiği için mesafe doğrudan metre olarak ölçülür. İşaret yerleri:
-   - zemin (koordinat sistemi)
-   - robotun 4 yüzü
-   - ilaç kutusu (düştü mü)
-   - şarj istasyonu
-
-   Kamera görüntüsü telefonda işlenir, Wi-Fi'dan geçmez.
+4. **Kamerayı gerçek telefonda doğrula.** Marker'lar takılı robotla: 1 m ileri, 90° dönüş ve istasyona yanaşma; sonuçları cetvelle karşılaştır. İlaç kutusunun düştüğünü görmek için kutu marker'ı eklenmedi (boyu ve yeri belli değil).
 5. **Test ekranı.** Görev seçimi, "Testi Başlat / Bitir", sayaç, kamera kaydı, canlı durum, tamamlanma koşulunda otomatik bitiş.
 6. **Rapor.** Her test için video, zaman damgalı ölçüm kaydı (konum + eğim) ve sonuç dosyası. Uygulamada düzenleme yolu yok; dosyaların SHA-256 özeti rapora yazılır ve ekranda gösterilir.
 
 ## Açık kararlar
 
-- **Kamera düzeni:** Telefon test alanına yukarıdan mı (tripod, ~1,5–2 m) yoksa yandan mı bakacak? Yukarıdan bakış daha temiz ölçüm verir.
-- **İşaretler:** Robota, kutuya ve istasyona işaret yapıştırılmasını ekip kabul ediyor mu? Son değerlendirmeden önce takılmalılar; sonra mekanik değişiklik yasak.
+- **Kamera düzeni:** Telefon test alanının neresinde duracak? Dik bakış daha doğru ölçer.
+- **İşaretler:** Kutuya da işaret yapıştırılacak mı? Son değerlendirmeden önce takılmalılar; sonra mekanik değişiklik yasak.
 
 ## Yapay zekâ ile devam edeceksen
 

@@ -80,4 +80,16 @@ class DengeStateTest {
         assertEquals(expected, WifiRobotLink.stateUrl("192.168.4.1", -1))
         assertEquals(expected, WifiRobotLink.stateUrl(" http://192.168.4.1/ ", -1))
     }
+
+    @Test
+    fun `batarya ve sarj alanlari gelirse okunur gelmezse bos kalir`() {
+        assertEquals(null, parse(state()).battery)
+        assertEquals(null, parse(state()).charging)
+        val full = parse(state().dropLast(1) + ""","charging":true,"batteryPercent":78.4}""")
+        assertEquals(78, full.battery)
+        assertEquals(true, full.charging)
+        val missing = parse(state().dropLast(1) + ""","charging":false,"batteryPercent":null}""")
+        assertEquals(null, missing.battery)
+        assertEquals(false, missing.charging)
+    }
 }
