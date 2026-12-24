@@ -55,7 +55,6 @@ data class Sample(
     val left: Double,
     val turned: Double,
     val toStation: Double?,
-    val box: Boolean?,
     val tilt: Double?,
     val charging: Boolean?,
     val battery: Int?,
@@ -100,9 +99,6 @@ class TaskRun(val task: Task, direction: Direction?, private val startMs: Long) 
     private var fall: String? = null
 
     private var report = MotionReport()
-    private var boxSeenAt: Long? = null
-    private var boxOffFrames = 0
-    private var boxFell = false
     private var maxAway = 0.0
 
     private var anchor: MotionReport? = null
@@ -132,8 +128,8 @@ class TaskRun(val task: Task, direction: Direction?, private val startMs: Long) 
     /** Robotun aynı yerde durduğu süre. Denge salınımı ve kamera hatası kadar oynama hareket sayılmaz. */
     fun stillFor(now: Long): Long = if (anchor == null) 0 else now - anchorAt
 
-    /** [tracked]: robotun yeri bu karede bulundu mu. [box]: kutu robotun üstünde mi; null, görünmüyor. */
-    fun onFrame(now: Long, tracked: Boolean, r: MotionReport, box: Boolean?) {
+    /** [tracked]: robotun yeri bu karede bulundu mu. */
+    fun onFrame(now: Long, tracked: Boolean, r: MotionReport) {
         frames++
         // Çok az kare gelirse yer görülür ama yol ve yön hesaplanamaz; bu da ölçüm değildir.
         if (tracked && r.motion != Motion.UNKNOWN) {
@@ -142,19 +138,11 @@ class TaskRun(val task: Task, direction: Direction?, private val startMs: Long) 
             lastTracked = now
             onPose(now, r)
         }
-        when (box) {
-            true -> {
-                boxSeenAt = now
-                boxOffFrames = 0
-            }
-            false -> if (++boxOffFrames >= BOX_OFF_FRAMES) boxFell = true
-            null -> Unit
-        }
         if (now - lastSample >= SAMPLE_MS) {
             lastSample = now
             val t = telemetry
             _samples += Sample(
-                elapsed(now), tracked, r.motion, r.forward, r.left, r.turned, r.toStation, box,
+                elapsed(now), tracked, r.motion, r.forward, r.left, r.turned, r.toStation,
                 t?.tilt, t?.charging, t?.battery, t?.state, t?.mode,
             )
         }
@@ -248,7 +236,6 @@ class TaskRun(val task: Task, direction: Direction?, private val startMs: Long) 
                     fall ?: "En büyük eğim ${n(maxTilt, 1)}°; ${n(FALL_DEG, 0)}° ve üstü düşme sayılır.", fromSpec = false,
                 ),
             )
-            add(boxCheck(now))
             when (task) {
                 Task.BALANCE -> balance(duration)
                 Task.GUIDANCE -> guidance(now)
@@ -301,19 +288,6 @@ class TaskRun(val task: Task, direction: Direction?, private val startMs: Long) 
         return Check(
             "Robot bağlantısı", packets > 0 && silence <= LINK_TIMEOUT_MS,
             "$packets paket (${n(rate, 1)} Hz), en uzun sessizlik ${s(silence)}; sınır 2 s.", fromSpec = true,
-        )
-    }
-
-    private fun boxCheck(now: Long): Check {
-        val seen = boxSeenAt
-        return Check(
-            "İlaç kutusu", !boxFell && seen != null && now - seen <= BOX_MEMORY_MS,
-            when {
-                boxFell -> "Kutu robotun üstünde değil."
-                seen == null -> "Kutunun marker'ı hiç görünmedi."
-                else -> "Kutu en son ${s(elapsed(seen))} anında robotun üstünde görüldü."
-            },
-            fromSpec = true,
         )
     }
 
@@ -442,8 +416,6 @@ class TaskRun(val task: Task, direction: Direction?, private val startMs: Long) 
         const val LEFT_DOCK = 0.05
         const val MIN_START = 0.10
         const val MAX_START = 0.45
-        const val BOX_MEMORY_MS = 3_000L
-        const val BOX_OFF_FRAMES = 5
         const val SAMPLE_MS = 200L
 
         /** Park etmiş robotun ekseninden istasyon kulesinin ortasına. */

@@ -25,8 +25,6 @@ data class CameraState(
     val report: MotionReport = MotionReport(),
     /** Robotun yeri bu karede ölçüldü mü. */
     val tracked: Boolean = false,
-    /** İlaç kutusu robotun üstünde mi; null, görünmüyor. */
-    val box: Boolean? = null,
     val miss: Miss? = null,
     val markers: List<Marker> = emptyList(),
     val width: Int = 3,
@@ -70,7 +68,6 @@ class CameraViewModel : ViewModel() {
                 frameMs = frame.timeMs,
                 report = report,
                 tracked = fix.pose != null,
-                box = fix.box,
                 // Tek tük kaçan karede uyarı yanıp sönmesin; konum gerçekten kaybolunca yazılır.
                 miss = if (report.pose == null) fix.miss else null,
                 markers = frame.markers,

@@ -73,7 +73,7 @@ object Record {
     private fun sample(s: Sample) = JSONObject()
         .put("ms", s.ms).put("goruldu", s.tracked).put("hareket", s.motion.label)
         .put("ileri", r(s.forward)).put("sol", r(s.left)).put("donus", r(s.turned, 10.0))
-        .putOpt("istasyona", s.toStation?.let { r(it) }).putOpt("kutu", s.box)
+        .putOpt("istasyona", s.toStation?.let { r(it) })
         .putOpt("egim", s.tilt?.let { r(it, 100.0) }).putOpt("sarj", s.charging).putOpt("batarya", s.battery)
         .putOpt("robot", s.robot?.label).putOpt("mod", s.mode)
 

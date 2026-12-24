@@ -176,7 +176,6 @@ private fun Overlay(state: CameraState, modifier: Modifier) {
             val color = when (m.id) {
                 Markers.ROBOT.id -> Color(0xFF3DDC84)
                 Markers.STATION.id -> Color(0xFFFFC247)
-                Markers.BOX.id -> Color(0xFF64B5F6)
                 else -> return@forEach
             }
             val path = Path().apply {

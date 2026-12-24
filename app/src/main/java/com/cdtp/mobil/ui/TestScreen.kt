@@ -82,7 +82,6 @@ private fun Running(live: LiveTest, seen: CameraState, robot: DashboardState, on
     Cells(
         "Eğim" to (t?.let { "${number(it.tilt)}°" } ?: "–"),
         "Şarj" to when (t?.charging) { true -> "Oluyor"; false -> "Yok"; null -> "–" },
-        "Kutu" to when (seen.box) { true -> "Robotta"; false -> "Robotta değil"; null -> "–" },
     )
     Button(
         onFinish, Modifier.fillMaxWidth().heightIn(min = 52.dp),
@@ -113,9 +112,8 @@ private fun Setup(state: TestState, seen: CameraState, robot: DashboardState, vm
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Ready(connected, "Robota bağlı", "Robota bağlı değil (Bağlantı sekmesinden bağlan)")
         Ready(found, "Kamera robotu görüyor", seen.error ?: "Kamera robotu görmüyor")
-        // Bunlar olmadan da başlatılabilir, ama test kalır.
-        Ready(seen.box == true, "Kutu robotun üstünde", "Kutunun marker'ı robotun üstünde görünmüyor")
         if (dock) {
+            // Bunlar olmadan da başlatılabilir, ama test kalır.
             Ready(seen.report.toStation != null, "İstasyon görünüyor", "İstasyon görünmüyor")
             Ready(t?.charging != null, "Robot şarj bilgisi gönderiyor", "Robot şarj bilgisi göndermiyor")
         }

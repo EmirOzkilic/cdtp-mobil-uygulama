@@ -44,11 +44,10 @@ Uygulamada üç veri kaynağı var; "Bağlantı" sekmesinden seçiliyor:
 |---|---|---|
 | 1, robot | 57 mm | L3 kapağın üstü, yerden 184,6 mm, eksenin 24 mm arkası (önde acil stop var); alt kenarı robotun önüne bakar |
 | 2, istasyon | 50 mm | Kulenin üstü, yerden 142 mm; alt kenarı istasyonun arkasına bakar |
-| 3, ilaç kutusu | 36 mm | Kutunun üstü, yönü fark etmez. Yalnız Test sekmesi kullanır. |
 
 Boy veya yer değişirse `Markers` (`kamera/FloorTracker.kt`) güncellenmeli; yanlış boy bütün mesafeleri aynı oranda bozar.
 
-- **Telefon:** Sabit dursun, yaklaşık 1,5 m yukarıdan ve olabildiğince dik baksın, iki marker'ı da görsün. Yandan bakınca kutu veya acil stop, robot dönerken marker'ı kapatabilir ("Aranıyor" yazar, görünce sürer).
+- **Telefon:** Sabit dursun, yaklaşık 1,5 m yukarıdan ve olabildiğince dik baksın, iki marker'ı da görsün. İstasyona yakın dursun: robotun önünden bakınca acil stop marker'ın kenarını kapatır, robot istasyondayken okunmaz. Yandan bakınca kutu veya acil stop, robot dönerken marker'ı kapatabilir ("Aranıyor" yazar, görünce sürer).
 - **Nasıl ölçüyor:** Zeminin yönü telefonun yerçekimi sensöründen, telefonun yüksekliği marker'ın bilinen boyundan gelir. Robotun eğimi Wi-Fi'dan gelen değerle düzeltilir. İstasyon görülürse sıfır noktası park yeridir.
 - **Simülatörde ölçülen hata** (gerçek konuma göre): yukarıdan ortalama 3 mm (en çok 9), tripoddan 14–21 mm (en çok 35); yön ortalama 1°, dönerken ~3°.
 - **Lens:** Odak uzaklığı üreticinin bildirdiği değerden hesaplanır. İlk iş gerçek telefonda 1 m'lik cetvelle karşılaştır. Emülatör bu değeri yanlış bildirir (gerçeğin yarısı), onun sanal kamerasında ölçülen mesafelere bakma.
@@ -66,14 +65,14 @@ Boy veya yer değişirse `Markers` (`kamera/FloorTracker.kt`) güncellenmeli; ya
 | Şarja yanaşma | Park yerine 10–45 cm uzaktan başlama*, yanaşma, 5 s içinde şarj |
 | Şarj bilgisi | Çekilince 2 s içinde kesilme, geri konunca 5 s içinde başlama |
 | Bütünleşik görev | En az 0,8 m gidiş, 5 s bekleme, yanaşma, 5 s içinde şarj |
-| Hepsinde | Kamera robotu karelerin %80'inde ölçer, 2 s'den uzun kaybetmez* (Şarj bilgisi'nde 5 s); robot bağlantısı 2 s'den uzun kopmaz; eğim 45°'nin altında*; kutu robotun üstünde |
+| Hepsinde | Kamera robotu karelerin %80'inde ölçer, 2 s'den uzun kaybetmez* (Şarj bilgisi'nde 5 s); robot bağlantısı 2 s'den uzun kopmaz; eğim 45°'nin altında* |
 
 \* Şartnamede yok, uygulamanın kendi eşiği; ekranda da öyle yazar. Hepsi `gorev/TaskRun.kt` sonunda.
 
 - **Kutunun yeri:** Telefon yandan bakıyorsa kutuyu kapağın telefona **uzak** tarafına koy. Yakındaki kutu robotun marker'ını kapatır, test başlamaz.
 - **İstasyon** şarjlı görevlerde baştan görünmeli. Test sırasında görüş alanına girerse ölçüm sıfırlanır ve test kalır.
 - **Kayıt:** Uygulamanın kendi klasöründe durur, telefonun anahtar kasasındaki anahtarla imzalanır. Değiştirilen kayıt "GEÇERSİZ" görünür. Dışarı kaydedilen dosya aynı telefonda "Kayıt dosyası doğrula" ile denetlenir. Uygulama silinirse anahtar ve kayıtlar da silinir.
-- **Sınırları:** Komutun eldivenden mi geldiğini ve robota elle dokunulup dokunulmadığını bilemez. Şarj göstergesinin ışığına değil, robotun gönderdiği şarj bilgisine bakar.
+- **Sınırları:** İlaç kutusunun robotun üstünde kalıp kalmadığına bakmaz; şartnameye göre kutu düşerse test kalır, bunu gözle izle. Komutun eldivenden mi geldiğini ve robota elle dokunulup dokunulmadığını bilemez. Şarj göstergesinin ışığına değil, robotun gönderdiği şarj bilgisine bakar.
 
 ## ⛔ Dikkat
 

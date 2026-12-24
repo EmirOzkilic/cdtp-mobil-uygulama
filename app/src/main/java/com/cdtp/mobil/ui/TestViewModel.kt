@@ -91,7 +91,7 @@ class TestViewModel(app: Application) : AndroidViewModel(app) {
                 camera.state.collect { c ->
                     if (c.started && c.frameMs != last) {
                         last = c.frameMs
-                        test.onFrame(now(), c.tracked, c.report, c.box)
+                        test.onFrame(now(), c.tracked, c.report)
                     }
                 }
             }

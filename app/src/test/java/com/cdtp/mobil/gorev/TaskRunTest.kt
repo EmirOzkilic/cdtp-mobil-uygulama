@@ -18,7 +18,7 @@ class TaskRunTest {
     /** Bir andaki dünya. [x]: park yerine göre, istasyona doğru artı; robotun önü -x. */
     private data class World(
         val x: Double = -1.3, val y: Double = 0.0, val turned: Double = 0.0, val tilt: Double = 1.0,
-        val charging: Boolean? = false, val box: Boolean? = true, val seen: Boolean = true, val link: Boolean = true,
+        val charging: Boolean? = false, val seen: Boolean = true, val link: Boolean = true,
         val state: RobotState = RobotState.BALANCE, val station: Boolean = true, val measured: Boolean = true,
     )
 
@@ -40,7 +40,7 @@ class TaskRunTest {
                 forward = from.x - w.x, left = from.y - w.y, turned = w.turned,
                 toStation = d.takeIf { w.station }, pose = Pose(w.x, w.y, w.turned, w.station),
             )
-            run.onFrame(now, w.seen, report, w.box)
+            run.onFrame(now, w.seen, report)
             val e = run.check(now) ?: End.USER.takeIf { i / 10.0 >= end } ?: continue
             return run.finish(now, e) to run
         }
@@ -71,9 +71,6 @@ class TaskRunTest {
     @Test
     fun `denge olcutleri tek tek kaldirir`() {
         fun one(w: (Double) -> World) = play(Task.BALANCE, world = w).first.failed()
-        assertEquals(listOf("İlaç kutusu"), one { World(box = if (it > 20) false else true) })
-        assertEquals(listOf("İlaç kutusu"), one { World(box = null) })
-        assertEquals(listOf("İlaç kutusu"), one { World(box = if (it > 25) null else true) })
         assertEquals(listOf("Denge"), one { World(tilt = if (it > 5 && it < 7) -50.0 else 0.0) })
         assertEquals(listOf("Denge"), one { World(state = RobotState.DISARMED) })
         assertEquals(listOf("Yerinde kalma"), one { World(x = ramp(it, 5.0, 10.0, -1.3, -1.45)) })
@@ -90,9 +87,7 @@ class TaskRunTest {
 
     @Test
     fun `bir kopuk kare ve tek kacan paket kaldirmaz`() {
-        assertTrue(play(Task.BALANCE) { World(seen = it < 5 || it > 6.5, box = if (it in 5.0..6.5) null else true) }.first.passed)
-        // Kutu marker'ının tek karede yanlış okunması düşme değildir.
-        assertTrue(play(Task.BALANCE) { World(box = it != 9.0) }.first.passed)
+        assertTrue(play(Task.BALANCE) { World(seen = it < 5 || it > 6.5) }.first.passed)
     }
 
     @Test
@@ -194,10 +189,6 @@ class TaskRunTest {
     fun `butunlesik gorev`() {
         assertEquals(emptyList<String>(), play(Task.INTEGRATED) { mission(it, wait = 6.0) }.first.failed())
         assertEquals(listOf("Hedefte bekleme"), play(Task.INTEGRATED) { mission(it, wait = 3.0) }.first.failed())
-        assertEquals(
-            listOf("İlaç kutusu"),
-            play(Task.INTEGRATED) { mission(it, wait = 6.0).copy(box = if (it > 8) false else true) }.first.failed(),
-        )
     }
 
     private class TestSigner : Signer {

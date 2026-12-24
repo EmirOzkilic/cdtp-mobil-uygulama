@@ -31,12 +31,10 @@ KOK = Path(__file__).resolve().parent
 KARE_SINIRI = 8 * 1024 * 1024
 
 # Marker'lar: DICT_4X4_50, metre. Robot ve istasyon, basılacak PDF'lerle aynı.
-# Kutunun numarası, boyutu ve yeri VARSAYIM; ekip karar verince değiştir.
-ROBOT_ID, ISTASYON_ID, KUTU_ID = 1, 2, 3
+ROBOT_ID, ISTASYON_ID = 1, 2
 MARKER = {
     "robot": {"id": ROBOT_ID, "kenar": 0.057, "yukseklik": 0.1846, "ileri": -0.024},
     "istasyon": {"id": ISTASYON_ID, "kenar": 0.050, "yukseklik": 0.142, "x": 0.1165},
-    "kutu": {"id": KUTU_ID, "kenar": 0.036},
 }
 SOZLUK = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
 _ayar = cv2.aruco.DetectorParameters()
