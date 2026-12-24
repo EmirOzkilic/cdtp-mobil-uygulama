@@ -3,12 +3,14 @@ package com.cdtp.mobil.robot
 import org.json.JSONException
 import org.json.JSONObject
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * DENGE robotunun (ESP32) durum verisini uygulamanın [Telemetry] paketine çevirir.
  * Kaynak: DENGE_ROBOTU/yazilim/robot_esp32/RobotWeb.cpp, makeState().
  *
- * Robot batarya ve şarj ölçmediği için o alanlar boş kalır.
+ * Robot bugün batarya ve şarj yollamıyor. `batteryPercent` ve `charging` alanları gelirse
+ * okunur, gelmezse boş kalır. Alan adları öneridir; simülatör aynı adları kullanır.
  */
 object DengeState {
 
@@ -52,8 +54,8 @@ object DengeState {
         return Telemetry(
             seq = seq,
             ms = json.optLong("timeMs"),
-            battery = null,
-            charging = null,
+            battery = json.optDouble("batteryPercent").takeUnless { it.isNaN() }?.roundToInt()?.coerceIn(0, 100),
+            charging = if (json.has("charging") && !json.isNull("charging")) json.optBoolean("charging") else null,
             tilt = json.getDouble("pitch"),
             state = classify(
                 armed = json.getBoolean("armed"),

@@ -8,7 +8,12 @@
     <!-- Yeni Android sürümlerinde yerel ağdaki robota erişim izni; uygulama Bağlan'da ister. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
+    <!-- Robotun hareketi kameradan ölçülür; görüntü telefonda işlenir, hiçbir yere gönderilmez. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
     <application
+        android:icon="@mipmap/ic_launcher"
         android:label="ÇDTP Robot"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="true">

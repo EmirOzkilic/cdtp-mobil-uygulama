@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DENGE pin bağlantıları</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef0ed;--pn:#fff;--ink:#1d2321;--dim:#58635e;--ln:#aeb6b0;--go:#1d6f5c;--bad:#b3362b;--v3:#c0392b;--sg:#2b62b8;--kt:#e9ede8}
+@media(prefers-color-scheme:dark){:root{--bg:#121615;--pn:#1c2220;--ink:#e8ece9;--dim:#a3ada8;--ln:#5a6661;--go:#5fc3a8;--bad:#ef7d70;--v3:#ef8a7e;--sg:#8ab4f0;--kt:#28312d}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}main{max-width:1000px;margin:auto;padding:24px 16px 48px}
+h1{font-size:1.4rem;margin:0 0 4px}h2{font-size:1.1rem;margin:32px 0 8px}p{margin:6px 0;color:var(--dim)}.k{background:var(--pn);border:1px solid var(--ln);border-radius:8px;overflow-x:auto}
+svg{display:block;min-width:760px;width:100%;font:14px system-ui,sans-serif}svg text{fill:var(--ink)}svg .d{fill:var(--dim);font-size:12.5px}svg .o{text-anchor:middle}svg .s{text-anchor:end}
+.p{fill:var(--kt);stroke:var(--ln)}.t{stroke:var(--sg);stroke-width:2;fill:none}.v{stroke:var(--v3);stroke-width:2;fill:none}.g{stroke:var(--dim);stroke-width:2;fill:none}.bos{opacity:.4}
+.n{fill:var(--sg)}svg .vt{fill:var(--v3)}svg .on{fill:var(--go);font-weight:600}
+li{margin:4px 0}ul{padding-left:20px}a{color:var(--sg)}#er{color:var(--bad)}@media print{body{background:#fff}.k{break-inside:avoid}}
+</style></head><body><main><h1>Pin bağlantıları</h1><p>Sağdaki değerler simülatörden canlı gelir. <a href="/">Simülatöre dön</a></p><p id="er" role="alert"></p>
+<h2>Robot: ESP32</h2><div class="k"><svg id="r" viewBox="0 0 960 690" role="img" aria-label="ESP32 bağlantı şeması"></svg></div>
+<ul><li>Alıcılar 3,3 V ile beslenir. Bacak sırası: 1 OUT, 2 GND, 3 VS.</li><li>Sol ve sağ, robotun kendi solu ve sağı. Pogolar robotun arkasında.</li><li>GPIO35 ucunda 3,3 V’tan fazlası olmamalı; bağlamadan önce ölç.</li><li>CHG bağlantısı varsayım: çıkışın şarj sırasında GND’ye çektiği kabul edildi. Kartın adı belli olunca doğrula.</li><li>Bütün GND’ler ortak.</li></ul>
+<h2>İstasyon: Arduino Nano</h2><div class="k"><svg id="n" viewBox="0 0 960 560" role="img" aria-label="Arduino Nano bağlantı şeması"></svg></div>
+<ul><li>Sol ve sağ, istasyona önden bakınca.</li><li>LED’in uzun bacağı 5 V tarafına bakar.</li><li>BC337’nin bacak sırasını kendi parçanın veri sayfasından kontrol et.</li></ul></main>
+<script>
+const $=i=>document.getElementById(i),T=(x,y,t,c='',i='')=>`<text x="${x}" y="${y}" class="${c}"${i?` id="${i}"`:''}>${t}</text>`,L=(c,...p)=>`<polyline class="${c}" points="${p.join(' ')}"/>`,
+K=(x,y,w,h)=>`<rect class="p" x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/>`,N=(x,y)=>`<circle class="n" cx="${x}" cy="${y}" r="4"/>`,P=(x,y,w,t)=>K(x,y-13,w,26)+T(x+w/2,y+5,t,'o');
+const v=(n,b=2)=>n.toFixed(b).replace('.',',')+' V',ADA={arka:'Arka alıcı',sol:'Sol alıcı',sag:'Sağ alıcı',on:'Ön alıcı'},KO={sol:'sol kod',sag:'sağ kod',fener:'fener'};
+function robot(p){let o=K(640,20,120,650)+T(700,48,'ESP32','o');let y=60;
+ for(const a of['arka','sol','sag','on']){const bos=!p.takili.includes(a);o+=`<g class="${bos?'bos':''}">`+K(30,y,190,72)+T(42,y+30,ADA[a])+T(42,y+50,bos?'takılı değil':'TSOP38238','d')
+  +T(212,y+19,'1 OUT','s d')+T(212,y+41,'2 GND','s d')+T(212,y+63,'3 VS','s d')+L('t',220,y+14,640,y+14)+L('g',220,y+36,330,y+36)+T(338,y+41,'GND','d')+L('v',220,y+58,330,y+58)+T(338,y+63,'3,3 V','vt')+T(650,y+19,'GPIO'+p.alici[a])+`</g>`+T(776,y+19,'','','a_'+a);y+=92}
+ y=470;o+=K(30,y-22,130,44)+T(95,y+5,'Batarya +','o')+L('v',160,y,220,y)+P(220,y,80,'68 kΩ')+L('t',300,y,640,y)+N(380,y)+N(500,y)+L('t',380,y,380,y+28)+P(340,y+41,80,p.r2+' kΩ')+L('g',380,y+54,380,y+74)+L('t',500,y,500,y+28)+P(460,y+41,80,'100 nF')+L('g',500,y+54,500,y+74)+L('g',160,y+74,500,y+74)+K(30,y+52,130,44)+T(95,y+79,'Batarya −','o')+L('g',500,y+74,640,y+74)+T(650,y+79,'GND')+T(650,y+5,'GPIO'+p.gerilim)+T(776,y+5,'','','gv')+T(776,y+24,'','d','gy');
+ y=630;o+=K(30,y-22,130,44)+T(95,y-1,'Şarj kartı','o')+T(95,y+16,'CHG çıkışı','o d')+L('t',160,y,640,y)+N(380,y)+L('t',380,y,380,y-16)+L('v',420,y-29,460,y-29)+P(340,y-29,80,'10 kΩ')+T(468,y-24,'3,3 V','vt')+T(650,y+5,'GPIO'+p.chg)+T(776,y+5,'','','cv')+T(776,y+24,'','d','cy');
+ return o}
+function nano(p){let o=K(30,20,120,520)+T(90,48,'Nano','o'),y=100;const A=[['sol','Orta sol sütun'],['sag','Orta sağ sütun'],['fener','Yanlardaki 4 LED']];
+ for(const[k,ad]of A){const kat=k==='fener'?2:1;o+=T(140,y+5,p.nano[k],'s')+L('t',150,y,190,y)+P(190,y,64,'1 kΩ')+L('t',254,y,300,y)+K(300,y-24,96,48)+T(348,y-2,'BC337','o')+T(348,y+15,'beyz soldan','o d')+L('g',348,y+24,348,y+44)+T(356,y+48,'emitör → GND','d');
+  o+=T(420,y-34,ad);
+  for(let i=0;i<kat;i++){const u=y+i*44;o+=L('t',i?430:396,u,456,u)+(i?L('t',430,y,430,u)+N(430,y):'')+P(456,u,56,'LED')+L('t',512,u,536,u)+P(536,u,56,'LED')+L('t',592,u,620,u)+P(620,u,64,'68 Ω')+L('v',684,u,730,u)+T(738,u+5,'5 V','vt')}
+  y+=170}
+ return o+T(420,528,'Kolektör LED’lere gider. Her LED çiftinin kendi 68 Ω direnci var.','d')}
+const yaz=(i,t,c='')=>{const e=$(i);if(e){e.textContent=t;e.setAttribute('class',c)}};
+(async()=>{const p=await fetch('/sim/pinler').then(r=>r.json());p.r2=Math.round(68/(p.bolme-1));$('r').innerHTML=robot(p);$('n').innerHTML=nano(p);
+ for(;;){try{const d=await fetch('/sim/durum').then(r=>r.json()),b=d.batarya;for(const a in ADA){const g=d.ir.alici[a];yaz('a_'+a,g===null?'':g.length?g.map(q=>KO[q]).join(', '):'görmüyor',g&&g.length?'on':'d')}
+  yaz('gv',v(b.gpio35),'on');yaz('gy',b.volt===null?'ölçüm yok':`batarya ${v(b.volt,1)}, %${Math.round(b.yuzde)}`,'d');yaz('cv',v(b.gpio13,1),b.gpio13<1?'on':'');yaz('cy',b.gpio13<1?'şarj oluyor':'şarj yok','d');$('er').textContent=''}catch{$('er').textContent='Simülatör sunucusu durdu.'}
+  await new Promise(r=>setTimeout(r,200))}})();
+</script></body></html>
